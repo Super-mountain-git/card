@@ -225,6 +225,18 @@
     .tile .t-value { font-size: 21px; }
     .t-note.two-line { font-size: 11.5px; }
   }
+  .mom-msg { font-size: 14px; }
+  .mom-msg .mm-money { margin-top: 4px; font-size: 13.5px; font-weight: 600; opacity: .95; }
+  .mom-msg .mm-money b { font-size: 16px; font-variant-numeric: tabular-nums; }
+  .mom-msg .mm-tag { margin-top: 4px; font-weight: 600; font-size: 13.5px; }
+  .mom-big { text-align: center; padding: 8px 4px 4px; }
+  .mom-big .e { font-size: 44px; line-height: 1.1; margin-bottom: 8px; }
+  .mom-big .h { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; margin-bottom: 10px; }
+  .mom-big.good .h { color: var(--down); } .mom-big.bad .h { color: var(--up); }
+  .mom-big .p { font-size: 15px; line-height: 1.65; color: var(--text-2); }
+  .mom-big .p b { color: var(--text); }
+  .mom-big .facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 16px; }
+  .mom-big .facts span { background: var(--surface-2); border-radius: 8px; padding: 6px 9px; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
   /* calendar */
   .cal-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; gap: 8px; }
   .cal-head h2 { margin: 0; }
@@ -300,7 +312,8 @@
     <section class="card tile span-3 tap" id="avgTile" role="button" tabindex="0"><div class="t-label"><span>하루 평균</span><span class="tap-hint">›</span></div><div class="t-value" id="tAvg">–</div><div class="t-note" id="tAvgN">&nbsp;</div></section>
     <section class="card tile span-3"><div class="t-label">결제 건수</div><div class="t-value" id="tCnt">–</div><div class="t-note" id="tCntN">&nbsp;</div></section>
     <section class="card tile span-3 tap" id="topTile" role="button" tabindex="0"><div class="t-label"><span>가장 많이 쓴 품목</span><span class="tap-hint">›</span></div><div class="t-value" id="tTop">–</div><div class="t-note" id="tTopN">&nbsp;</div></section>
-    <section class="card span-12 mom-card" id="momCard" hidden><div class="mom-msg" id="momMsg"></div></section>
+    <section class="card span-12 mom-card" id="momCard"><div class="mom-msg" id="momMsg"></div></section>
+    <section class="card span-12" id="momDetail" hidden></section>
     <section class="card span-12" id="calCard" hidden></section>
     <section class="card span-12" id="topCard" hidden></section>
 
@@ -1015,64 +1028,117 @@
 
 
   /* ───────── 지난달 대비 메시지 (5% 단위) ───────── */
-  const SAVE_MSG = [
-    '지난달과 거의 비슷하게 쓰고 있어요. 이 페이스 그대로 유지해 봐요!',
-    '지난달 대비 5% 아끼셨네요! 작은 차이가 쌓이면 커져요 👏',
-    '지난달 대비 10% 아끼셨네요! 좋은 흐름이에요, 계속 가봐요!',
-    '지난달 대비 15% 아끼셨네요! 생각보다 훨씬 잘하고 있어요 😊',
-    '지난달 대비 20% 아끼셨네요! 이대로면 이번 달은 성공이에요!',
-    '지난달 대비 25% 아끼셨네요! 지갑이 웃고 있어요 💸',
-    '지난달 대비 30% 아끼셨네요! 이대로 조금만 더 힘내요!',
-    '지난달 대비 35% 아끼셨네요! 절약 실력이 늘고 있어요 💪',
-    '지난달 대비 40% 아끼셨네요! 대단해요, 절약 고수 인정 🏆',
-    '지난달 대비 45% 아끼셨네요! 거의 절반이에요, 멋져요 ✨',
-    '지난달보다 절반 넘게 아끼셨네요! 완벽한 한 달이에요 🎉',
+  // 5% 단위 한 줄 문구 (0: 5% 미만 … 10: 50% 이상)
+  const SAVE_TAG = [
+    '지난달과 거의 같은 페이스예요. 조금만 더 아끼면 칭찬받을 수 있어요!',
+    '작은 절약이 쌓이고 있어요. 이 흐름 좋아요 👏',
+    '두 자릿수 절약! 습관이 되고 있어요.',
+    '생각보다 훨씬 잘하고 있어요 😊',
+    '이 정도면 이번 달은 성공이에요!',
+    '지갑이 웃고 있어요 💸',
+    '이대로 조금만 더 힘내요!',
+    '절약 실력이 확실히 늘었어요 💪',
+    '절약 고수 인정 🏆',
+    '거의 절반을 아꼈어요. 대단해요 ✨',
+    '완벽한 한 달이에요 🎉',
   ];
-  const SPEND_MSG = [
-    '지난달과 거의 비슷하게 쓰고 있어요. 지금처럼만 관리해요!',
-    '지난달 대비 5% 증가했어요. 아직 괜찮지만 살짝 신경 써 봐요.',
-    '지난달 대비 10% 증가하셨네요, 카드값 조심하세요!',
-    '지난달 대비 15% 증가했어요. 이번 주 지출을 한 번 점검해 봐요 👀',
-    '지난달 대비 20% 증가했어요. 꼭 필요한 소비였는지 체크해 봐요.',
-    '지난달 대비 25% 증가했어요. 카드값 고지서가 무서워질 수 있어요 😥',
-    '지난달 대비 30% 증가했어요. 이번 달은 허리띠를 조금 졸라매야겠어요.',
-    '지난달 대비 35% 증가했어요. 지출 속도가 빨라요, 잠깐 쉬어 가요 ⚠️',
-    '지난달 대비 40% 증가했어요. 다음 결제일 전에 꼭 확인해 보세요 ⚠️',
-    '지난달 대비 45% 증가했어요. 이대로면 카드값이 크게 나올 거예요 🚨',
-    '지난달보다 50% 넘게 더 썼어요! 카드값 비상이에요, 조심하세요 🚨',
+  const SPEND_TAG = [
+    '지난달과 비슷해요. 지금처럼만 관리하면 괜찮아요.',
+    '살짝 늘었어요. 조금만 신경 써 봐요.',
+    '카드값 조심하세요!',
+    '꼭 필요한 소비였는지 체크해 봐요 👀',
+    '이대로 가면 카드값이 꽤 나올 거예요.',
+    '카드값 고지서가 무서워질 수 있어요 😥',
+    '허리띠를 조금 졸라매야 할 때예요.',
+    '지출 속도가 너무 빨라요. 잠깐 브레이크! ⚠️',
+    '이러다 카드값의 지옥에 빠질 수 있어요 ⚠️',
+    '카드값의 지옥이 코앞이에요 🚨',
+    '카드값 비상이에요 🚨',
   ];
+  // 금액대별 예시 (대략적인 금액 기준)
+  const MONEY_EX = [
+    [3000, '편의점 커피 한 잔을 살 수 '],
+    [6000, '아메리카노 한 잔을 마실 수 '],
+    [12000, '든든한 점심 한 끼를 먹을 수 '],
+    [20000, 'OTT 한 달 구독을 할 수 '],
+    [30000, '치킨 한 마리를 시켜 먹을 수 '],
+    [50000, '영화 데이트(2인 + 팝콘)를 할 수 '],
+    [80000, '근사한 저녁 코스 요리를 먹을 수 '],
+    [120000, '호텔 뷔페에서 배 터지게 먹을 수 '],
+    [180000, '주말 근교 1박 여행을 다녀올 수 '],
+    [250000, '제주도 왕복 항공권을 살 수 '],
+    [350000, '호캉스 1박을 즐길 수 '],
+    [500000, '무선 이어폰 최신 모델을 살 수 '],
+    [800000, '일본 3박 4일 여행을 다녀올 수 '],
+    [1300000, '동남아 리조트 여행을 다녀올 수 '],
+    [Infinity, '유럽 왕복 항공권을 살 수 '],
+  ];
+  const moneyEx = n => (MONEY_EX.find(([lim]) => n < lim) || MONEY_EX[MONEY_EX.length - 1])[1];
+  const wonShort = n => n >= 10000 ? (Math.round(n / 1000) / 10).toString().replace(/\.0$/, '') + '만원' : fmt(n) + '원';
+
+  function momStats(D) {
+    const base = D.isCur ? D.prevSame : D.prevTotal;
+    if (!(base > 0)) return null;
+    const diff = D.total - base, pct = diff / base * 100;
+    return { base, diff, pct, abs: Math.abs(diff), save: diff < 0, step: Math.min(10, Math.floor(Math.abs(pct) / 5)),
+             basisName: D.isCur ? `지난달 같은 기간(1~${D.elapsed}일)` : '지난달' };
+  }
   let MOM_OPEN = false;
   function renderMomMsg(D) {
-    const box = $('momMsg');
-    $('momTile').classList.toggle('open', MOM_OPEN);
-    $('momCard').hidden = !MOM_OPEN;
-    if (!MOM_OPEN) return;
-    // 이번 달 진행 중이면 같은 기간(1일~오늘)끼리 비교해야 공정해요
-    const base = D.isCur ? D.prevSame : D.prevTotal;
-    if (!(base > 0)) { box.className = 'mom-msg flat'; box.innerHTML = '지난달 데이터가 없어서 비교할 수 없어요.'; return; }
-    const pct = (D.total - base) / base * 100;
-    const step = Math.min(10, Math.floor(Math.abs(pct) / 5));
-    const save = pct < 0;
-    const msg = step === 0 ? (save ? SAVE_MSG[0] : SPEND_MSG[0]) : (save ? SAVE_MSG[step] : SPEND_MSG[step]);
-    box.className = 'mom-msg ' + (step === 0 ? 'flat' : save ? 'good' : 'bad');
-    const basis = D.isCur ? `지난달 같은 기간(1~${D.elapsed}일) ${won(base)} → 이번 달 ${won(D.total)} · ${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`
-                          : `${won(base)} → ${won(D.total)} · ${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`;
-    box.innerHTML = `${msg}<small>${basis}</small>`;
+    const box = $('momMsg'), st = momStats(D);
+    $('momCard').hidden = false;
+    if (!st) { box.className = 'mom-msg flat'; box.innerHTML = '지난달 데이터가 없어서 비교할 수 없어요.'; return; }
+    const flat = st.step === 0, p = Math.abs(st.pct).toFixed(1);
+    box.className = 'mom-msg ' + (flat ? 'flat' : st.save ? 'good' : 'bad');
+    const head = flat ? `${st.basisName}보다 ${p}% ${st.save ? '덜' : '더'} 썼어요.`
+      : st.save ? `${st.basisName}보다 ${p}% 아끼셨네요!` : `${st.basisName}보다 ${p}% 더 썼어요!`;
+    const money = `${st.save ? '아낀 금액' : '더 쓴 금액'} <b>${won(st.abs)}</b>`;
+    const tag = st.save ? SAVE_TAG[st.step] : SPEND_TAG[st.step];
+    box.innerHTML = `<div>${head}</div><div class="mm-money">${money}</div><div class="mm-tag">${tag}</div>` +
+      `<small>${won(st.base)} → ${won(D.total)} · 칸을 누르면 자세히 볼 수 있어요</small>`;
   }
 
+  function renderMomDetail(D) {
+    const el = $('momDetail'), st = momStats(D);
+    if (!st) { el.innerHTML = '<div class="empty">지난달 데이터가 없어서 비교할 수 없어요.</div>'; return; }
+    const amt = wonShort(st.abs), ex = moneyEx(st.abs), cups = Math.floor(st.abs / 4500);
+    let emoji, title, body;
+    if (st.step === 0) {
+      emoji = '🙂';
+      title = st.save ? `${amt} 아끼셨어요` : `${amt} 더 썼어요`;
+      body = `${st.basisName}과 거의 같은 페이스예요.<br>${st.save ? '조금만 더 아끼면 칭찬 도장 받을 수 있어요!' : '지금처럼만 관리하면 괜찮아요. 큰 지출만 조심해요!'}`;
+    } else if (st.save) {
+      emoji = ['', '👏', '👏', '😊', '🎯', '💸', '💪', '💪', '🏆', '✨', '🎉'][st.step];
+      title = `${st.step >= 3 || st.abs >= 100000 ? '무려 ' : ''}${amt}을 아끼셨어요!`;
+      body = `아끼신 금액은 <b>${ex}있는</b> 만큼의 돈이에요.<br>${SAVE_TAG[st.step]} ${st.step >= 4 ? '정말 잘하셨어요!' : '잘하셨어요!'}`;
+    } else {
+      emoji = ['', '🤔', '😬', '👀', '😥', '😰', '⚠️', '⚠️', '🔥', '🚨', '🚨'][st.step];
+      title = `마이너스 ${amt}이에요`;
+      const warn = st.step >= 8 ? '지금 이런 식으로 가다가는 <b>카드값의 지옥</b>에 빠지게 될 수 있어요. 정말 조심해야 해요.'
+        : st.step >= 5 ? '이 페이스면 카드값이 꽤 무겁게 나올 거예요. 조심해야 해요.'
+        : st.step >= 2 ? '카드값이 슬금슬금 늘고 있어요. 조금만 조심해요.'
+        : '아직 괜찮지만 살짝 늘었어요.';
+      body = `${warn}<br>이 돈이면 <b>${ex}있었어요.</b>${st.step >= 2 ? '<br>결제하기 전에 한 번 더 생각해 보아요 🙏' : ''}`;
+    }
+    const tone = st.step === 0 ? 'flat' : st.save ? 'good' : 'bad';
+    el.innerHTML = `<div class="mom-big ${tone}"><div class="e">${emoji}</div><div class="h">${title}</div>
+      <div class="p">${body}</div>
+      <div class="facts"><span>${st.basisName} ${won(st.base)}</span><span>→ ${D.isCur ? '이번 달' : `${D.m + 1}월`} ${won(D.total)}</span><span>${st.pct > 0 ? '+' : ''}${st.pct.toFixed(1)}%</span>${cups ? `<span>☕ 아메리카노 약 ${fmt(cups)}잔</span>` : ''}</div></div>`;
+  }
 
   /* ───────── 칸 눌러서 펼치기: 달력 / 품목 TOP5 ───────── */
   let PANEL = null, CAL_SEL = null;
   function setPanel(p) {
     PANEL = PANEL === p ? null : p;
-    MOM_OPEN = PANEL === 'mom';
     renderPanels(compute());
   }
   function renderPanels(D) {
     $('momTile').classList.toggle('open', PANEL === 'mom');
     $('avgTile').classList.toggle('open', PANEL === 'cal');
     $('topTile').classList.toggle('open', PANEL === 'top');
-    MOM_OPEN = PANEL === 'mom'; renderMomMsg(D);
+    renderMomMsg(D);
+    $('momDetail').hidden = PANEL !== 'mom';
+    if (PANEL === 'mom') renderMomDetail(D);
     $('calCard').hidden = PANEL !== 'cal';
     $('topCard').hidden = PANEL !== 'top';
     if (PANEL === 'cal') renderCalendar(D);
