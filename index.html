@@ -214,6 +214,48 @@
   .bf-shops { display: flex; flex-wrap: wrap; gap: 6px; }
   .bf-shops span { background: var(--surface); border-radius: 8px; padding: 6px 9px; font-size: 13px; }
   .bf-reset { border: 0; background: none; color: var(--text-3); font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; padding: 0; margin-top: 10px; }
+  .tile.tap { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .tile.tap:active { transform: scale(.985); }
+  .tile.tap .t-label { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .tile.tap .t-label span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tap-hint { flex-shrink: 0; color: var(--text-3); font-size: 16px; line-height: 1; transition: transform .2s; }
+  @media (max-width: 600px) {
+    .tile { padding: 18px 16px; }
+    .tile .t-label { font-size: 12.5px; }
+    .tile .t-value { font-size: 21px; }
+    .t-note.two-line { font-size: 11.5px; }
+  }
+  /* calendar */
+  .cal-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; gap: 8px; }
+  .cal-head h2 { margin: 0; }
+  .cal-head .sub { margin: 0; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .cal-dow { font-size: 11px; color: var(--text-3); text-align: center; padding: 2px 0 4px; }
+  .cal-dow.sun { color: var(--up); } .cal-dow.sat { color: var(--down); }
+  .cal-day { position: relative; border: 0; font: inherit; color: var(--text); background: var(--surface-2); border-radius: 10px; min-height: 52px;
+    padding: 5px 2px 4px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; cursor: pointer; }
+  .cal-day .d { font-size: 11.5px; color: var(--text-2); }
+  .cal-day .a { font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.3px; white-space: nowrap; }
+  .cal-day.none .a { color: var(--text-3); font-weight: 500; }
+  .cal-day.future { opacity: .35; cursor: default; }
+  .cal-day.today { box-shadow: inset 0 0 0 2px var(--accent); }
+  .cal-day.sel { box-shadow: inset 0 0 0 2px var(--text); }
+  .cal-day.empty { background: transparent; cursor: default; }
+  .cal-legend { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-3); margin-top: 10px; justify-content: flex-end; }
+  .cal-legend i { width: 14px; height: 10px; border-radius: 3px; display: inline-block; }
+  .cal-detail { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .cal-detail .t { display: flex; justify-content: space-between; font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+  /* top5 */
+  .top-sub { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+  .tile.open .tap-hint { transform: rotate(90deg); }
+  .t-note.two-line { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.5; font-variant-numeric: tabular-nums; }
+  .t-note.two-line div { white-space: nowrap; }
+  .mom-card { padding: 0; background: transparent; box-shadow: none; }
+  .mom-msg { margin: 0; padding: 14px 16px; border-radius: 12px; font-size: 14.5px; line-height: 1.5; font-weight: 700; }
+  .mom-msg.good { background: rgba(49,130,246,.12); color: var(--down); }
+  .mom-msg.bad { background: rgba(228,41,57,.12); color: var(--up); }
+  .mom-msg.flat { background: var(--surface-2); color: var(--text-2); }
+  .mom-msg small { display: block; font-weight: 500; opacity: .8; margin-top: 4px; font-size: 11.5px; }
   .footnote { margin-top: 18px; font-size: 12px; color: var(--text-3); text-align: center; }
 </style>
 </head>
@@ -254,10 +296,13 @@
     </section>
 
     <!-- tiles -->
-    <section class="card tile span-3"><div class="t-label">지난달 전체 대비</div><div class="t-value" id="tMoM">–</div><div class="t-note" id="tMoMn">&nbsp;</div></section>
-    <section class="card tile span-3"><div class="t-label">하루 평균</div><div class="t-value" id="tAvg">–</div><div class="t-note" id="tAvgN">&nbsp;</div></section>
+    <section class="card tile span-3 tap" id="momTile" role="button" tabindex="0"><div class="t-label"><span id="tMoML">지난달 전체 대비</span><span class="tap-hint">›</span></div><div class="t-value" id="tMoM">–</div><div class="t-note two-line" id="tMoMn">&nbsp;</div></section>
+    <section class="card tile span-3 tap" id="avgTile" role="button" tabindex="0"><div class="t-label"><span>하루 평균</span><span class="tap-hint">›</span></div><div class="t-value" id="tAvg">–</div><div class="t-note" id="tAvgN">&nbsp;</div></section>
     <section class="card tile span-3"><div class="t-label">결제 건수</div><div class="t-value" id="tCnt">–</div><div class="t-note" id="tCntN">&nbsp;</div></section>
-    <section class="card tile span-3"><div class="t-label">가장 많이 쓴 곳</div><div class="t-value" id="tTop">–</div><div class="t-note" id="tTopN">&nbsp;</div></section>
+    <section class="card tile span-3 tap" id="topTile" role="button" tabindex="0"><div class="t-label"><span>가장 많이 쓴 품목</span><span class="tap-hint">›</span></div><div class="t-value" id="tTop">–</div><div class="t-note" id="tTopN">&nbsp;</div></section>
+    <section class="card span-12 mom-card" id="momCard" hidden><div class="mom-msg" id="momMsg"></div></section>
+    <section class="card span-12" id="calCard" hidden></section>
+    <section class="card span-12" id="topCard" hidden></section>
 
     <div class="col span-8">
     <!-- daily -->
@@ -466,20 +511,25 @@
     ].join('');
 
     // tiles
-    if (D.prevTotal > 0) {
-      const d = D.total - D.prevTotal, up = d > 0;
-      $('tMoM').innerHTML = `<span class="delta ${up ? 'up' : 'down'}">${up ? '▲' : '▼'} ${Math.abs(d / D.prevTotal * 100).toFixed(1)}%</span>`;
-      $('tMoMn').textContent = `${pm}월 ${won(D.prevTotal)} → ${won(D.total)}`;
-    } else { $('tMoM').textContent = '–'; $('tMoMn').textContent = `${pm}월 데이터 없음`; }
+    {
+      const base = D.isCur ? D.prevSame : D.prevTotal;
+      $('tMoML').textContent = D.isCur ? '지난달 같은 기간 대비' : '지난달 전체 대비';
+      if (base > 0) {
+        const d = D.total - base, up = d > 0;
+        $('tMoM').innerHTML = `<span class="delta ${up ? 'up' : 'down'}">${up ? '▲' : '▼'} ${Math.abs(d / base * 100).toFixed(1)}%</span>`;
+        $('tMoMn').innerHTML = `<div>${pm}월 ${won(base)} →</div><div>${D.m + 1}월 ${won(D.total)}</div>`;
+      } else { $('tMoM').textContent = '–'; $('tMoMn').textContent = `${pm}월 데이터 없음`; }
+    }
+    renderPanels(D);
     const avg = D.elapsed ? D.total / D.elapsed : 0;
     const pAvg = D.pDays ? D.prevTotal / D.pDays : 0;
     $('tAvg').textContent = won(avg);
     $('tAvgN').textContent = pAvg ? `${pm}월 하루 평균 ${won(pAvg)}` : `${D.elapsed}일 기준`;
     $('tCnt').textContent = `${D.approvals}건`;
     $('tCntN').textContent = D.cancels ? `취소 ${D.cancels}건 포함 안 함` : (D.approvals ? `건당 평균 ${won(D.total / D.approvals)}` : ' ');
-    const tm = D.mers[0];
-    $('tTop').textContent = tm ? tm.k : '–';
-    $('tTopN').textContent = tm ? `${won(tm.amt)} · ${tm.cnt}회` : ' ';
+    const tc = D.cats[0];
+    $('tTop').textContent = tc ? tc.k : '–';
+    $('tTopN').textContent = tc ? `${won(tc.amt)} · ${tc.cnt}건` : ' ';
 
     // daily chart
     $('dailySub').textContent = D.isCur ? `오늘까지 ${D.elapsed}일 · 막대에 손가락이나 마우스를 올려 보세요` : `${D.days}일 · 막대에 손가락이나 마우스를 올려 보세요`;
@@ -963,11 +1013,131 @@
     bfSave(); renderBenefits();
   });
 
+
+  /* ───────── 지난달 대비 메시지 (5% 단위) ───────── */
+  const SAVE_MSG = [
+    '지난달과 거의 비슷하게 쓰고 있어요. 이 페이스 그대로 유지해 봐요!',
+    '지난달 대비 5% 아끼셨네요! 작은 차이가 쌓이면 커져요 👏',
+    '지난달 대비 10% 아끼셨네요! 좋은 흐름이에요, 계속 가봐요!',
+    '지난달 대비 15% 아끼셨네요! 생각보다 훨씬 잘하고 있어요 😊',
+    '지난달 대비 20% 아끼셨네요! 이대로면 이번 달은 성공이에요!',
+    '지난달 대비 25% 아끼셨네요! 지갑이 웃고 있어요 💸',
+    '지난달 대비 30% 아끼셨네요! 이대로 조금만 더 힘내요!',
+    '지난달 대비 35% 아끼셨네요! 절약 실력이 늘고 있어요 💪',
+    '지난달 대비 40% 아끼셨네요! 대단해요, 절약 고수 인정 🏆',
+    '지난달 대비 45% 아끼셨네요! 거의 절반이에요, 멋져요 ✨',
+    '지난달보다 절반 넘게 아끼셨네요! 완벽한 한 달이에요 🎉',
+  ];
+  const SPEND_MSG = [
+    '지난달과 거의 비슷하게 쓰고 있어요. 지금처럼만 관리해요!',
+    '지난달 대비 5% 증가했어요. 아직 괜찮지만 살짝 신경 써 봐요.',
+    '지난달 대비 10% 증가하셨네요, 카드값 조심하세요!',
+    '지난달 대비 15% 증가했어요. 이번 주 지출을 한 번 점검해 봐요 👀',
+    '지난달 대비 20% 증가했어요. 꼭 필요한 소비였는지 체크해 봐요.',
+    '지난달 대비 25% 증가했어요. 카드값 고지서가 무서워질 수 있어요 😥',
+    '지난달 대비 30% 증가했어요. 이번 달은 허리띠를 조금 졸라매야겠어요.',
+    '지난달 대비 35% 증가했어요. 지출 속도가 빨라요, 잠깐 쉬어 가요 ⚠️',
+    '지난달 대비 40% 증가했어요. 다음 결제일 전에 꼭 확인해 보세요 ⚠️',
+    '지난달 대비 45% 증가했어요. 이대로면 카드값이 크게 나올 거예요 🚨',
+    '지난달보다 50% 넘게 더 썼어요! 카드값 비상이에요, 조심하세요 🚨',
+  ];
+  let MOM_OPEN = false;
+  function renderMomMsg(D) {
+    const box = $('momMsg');
+    $('momTile').classList.toggle('open', MOM_OPEN);
+    $('momCard').hidden = !MOM_OPEN;
+    if (!MOM_OPEN) return;
+    // 이번 달 진행 중이면 같은 기간(1일~오늘)끼리 비교해야 공정해요
+    const base = D.isCur ? D.prevSame : D.prevTotal;
+    if (!(base > 0)) { box.className = 'mom-msg flat'; box.innerHTML = '지난달 데이터가 없어서 비교할 수 없어요.'; return; }
+    const pct = (D.total - base) / base * 100;
+    const step = Math.min(10, Math.floor(Math.abs(pct) / 5));
+    const save = pct < 0;
+    const msg = step === 0 ? (save ? SAVE_MSG[0] : SPEND_MSG[0]) : (save ? SAVE_MSG[step] : SPEND_MSG[step]);
+    box.className = 'mom-msg ' + (step === 0 ? 'flat' : save ? 'good' : 'bad');
+    const basis = D.isCur ? `지난달 같은 기간(1~${D.elapsed}일) ${won(base)} → 이번 달 ${won(D.total)} · ${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`
+                          : `${won(base)} → ${won(D.total)} · ${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`;
+    box.innerHTML = `${msg}<small>${basis}</small>`;
+  }
+
+
+  /* ───────── 칸 눌러서 펼치기: 달력 / 품목 TOP5 ───────── */
+  let PANEL = null, CAL_SEL = null;
+  function setPanel(p) {
+    PANEL = PANEL === p ? null : p;
+    MOM_OPEN = PANEL === 'mom';
+    renderPanels(compute());
+  }
+  function renderPanels(D) {
+    $('momTile').classList.toggle('open', PANEL === 'mom');
+    $('avgTile').classList.toggle('open', PANEL === 'cal');
+    $('topTile').classList.toggle('open', PANEL === 'top');
+    MOM_OPEN = PANEL === 'mom'; renderMomMsg(D);
+    $('calCard').hidden = PANEL !== 'cal';
+    $('topCard').hidden = PANEL !== 'top';
+    if (PANEL === 'cal') renderCalendar(D);
+    if (PANEL === 'top') renderTop5(D);
+  }
+  const calAmt = n => n >= 10000 ? (n / 10000).toFixed(n >= 100000 ? 0 : 1).replace(/\.0$/, '') + '만' : fmt(n);
+  function renderCalendar(D) {
+    const first = new Date(D.y, D.m, 1).getDay();
+    const max = Math.max(...D.daily, 1);
+    const now = today();
+    let h = `<div class="cal-head"><h2>📅 ${D.m + 1}월 달력</h2><p class="sub">하루 평균 ${won(D.elapsed ? D.total / D.elapsed : 0)}</p></div><div class="cal-grid">`;
+    ['일', '월', '화', '수', '목', '금', '토'].forEach((w, i) => h += `<div class="cal-dow${i === 0 ? ' sun' : i === 6 ? ' sat' : ''}">${w}</div>`);
+    for (let i = 0; i < first; i++) h += '<div class="cal-day empty"></div>';
+    for (let d = 1; d <= D.days; d++) {
+      const v = D.daily[d - 1];
+      const future = D.isCur && d > D.elapsed;
+      const isToday = D.isCur && d === now.getDate();
+      const a = v > 0 ? Math.max(0.12, Math.min(1, v / max)) : 0;
+      const bg = v > 0 ? `background: color-mix(in srgb, var(--accent) ${Math.round(a * 85)}%, var(--surface-2));` : '';
+      const strong = a > 0.55;
+      h += `<button class="cal-day${v ? '' : ' none'}${future ? ' future' : ''}${isToday ? ' today' : ''}${CAL_SEL === d ? ' sel' : ''}" data-day="${d}" style="${bg}${strong ? 'color:#fff;' : ''}">
+        <span class="d"${strong ? ' style="color:rgba(255,255,255,.85)"' : ''}>${d}</span><span class="a">${future ? '' : v ? calAmt(v) : '-'}</span></button>`;
+    }
+    h += `</div><div class="cal-legend">적게 <i style="background:color-mix(in srgb, var(--accent) 15%, var(--surface-2))"></i><i style="background:color-mix(in srgb, var(--accent) 50%, var(--surface-2))"></i><i style="background:var(--accent)"></i> 많이</div>`;
+    if (CAL_SEL) {
+      const dt = new Date(D.y, D.m, CAL_SEL);
+      const list = D.cur.filter(r => r.t.getDate() === CAL_SEL).sort((a, b) => a.t - b.t);
+      h += `<div class="cal-detail"><div class="t"><span>${D.m + 1}월 ${CAL_SEL}일 ${DOW[dt.getDay()]}요일</span><span>${won(D.daily[CAL_SEL - 1])}</span></div>`;
+      h += list.length ? list.map(r => `<div class="tx${r.amount < 0 ? ' cancel' : ''}"><div class="ic">${esc((r.cat || '기타').slice(0, 2))}</div>
+        <div class="m"><div class="n">${esc(r.merchant)}</div><div class="s">${pad(r.t.getHours())}:${pad(r.t.getMinutes())} · ${esc(r.cat)}</div></div>
+        <div class="a">${r.amount < 0 ? '' : '-'}${won(Math.abs(r.amount))}</div></div>`).join('') : '<div class="empty">이날은 쓴 돈이 없어요 🙌</div>';
+      h += '</div>';
+    } else h += '<div class="bf-note" style="text-align:center">날짜를 누르면 그날 쓴 내역이 보여요</div>';
+    $('calCard').innerHTML = h;
+  }
+  $('calCard').addEventListener('click', e => {
+    const b = e.target.closest('[data-day]'); if (!b || b.classList.contains('future')) return;
+    const d = +b.dataset.day; CAL_SEL = CAL_SEL === d ? null : d; renderCalendar(compute());
+  });
+  function renderTop5(D) {
+    const top = D.cats.slice(0, 5), total = D.cats.reduce((s, c) => s + c.amt, 0);
+    let h = `<h2>🏆 ${D.m + 1}월 많이 쓴 품목 TOP 5</h2><p class="sub">카테고리별 합계 · 지난달과 비교</p>`;
+    if (!top.length) { $('topCard').innerHTML = h + '<div class="empty">아직 결제 내역이 없어요</div>'; return; }
+    h += '<ul class="rank">' + top.map((c, i) => {
+      const pv = D.pCat.get(c.k) || 0, dd = c.amt - pv;
+      const mers = new Map();
+      D.cur.filter(r => r.cat === c.k).forEach(r => mers.set(r.merchant, (mers.get(r.merchant) || 0) + r.amount));
+      const tm = [...mers.entries()].sort((a, b) => b[1] - a[1])[0];
+      const dTxt = pv ? `<span class="delta ${dd > 0 ? 'up' : 'down'}">${dd > 0 ? '▲' : '▼'} ${won(Math.abs(dd))}</span>` : '<span class="muted">새로 생김</span>';
+      return `<li><div class="name"><span class="no">${i + 1}</span>${esc(c.k)}</div><div class="amt">${won(c.amt)}</div>
+        <div class="meta">${c.cnt}건 · 지난달 대비 ${dTxt}${tm ? `<div class="top-sub">주로 ${esc(tm[0])} ${won(tm[1])}</div>` : ''}</div><div class="pct">${(c.amt / total * 100).toFixed(1)}%</div>
+        <div class="bar"><div style="width:${(c.amt / top[0].amt * 100).toFixed(1)}%"></div></div></li>`;
+    }).join('') + '</ul>';
+    $('topCard').innerHTML = h;
+  }
+  [['momTile', 'mom'], ['avgTile', 'cal'], ['topTile', 'top']].forEach(([id, p]) => {
+    $(id).addEventListener('click', () => setPanel(p));
+    $(id).addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPanel(p); } });
+  });
+
   /* ───────── utils / events ───────── */
   function pad(n) { return String(n).padStart(2, '0'); }
 
-  $('prevM').onclick = () => { const d = new Date(S.ym.y, S.ym.m - 1, 1); S.ym = { y: d.getFullYear(), m: d.getMonth() }; render(); };
-  $('nextM').onclick = () => { const d = new Date(S.ym.y, S.ym.m + 1, 1); S.ym = { y: d.getFullYear(), m: d.getMonth() }; render(); };
+  $('prevM').onclick = () => { CAL_SEL = null; const d = new Date(S.ym.y, S.ym.m - 1, 1); S.ym = { y: d.getFullYear(), m: d.getMonth() }; render(); };
+  $('nextM').onclick = () => { CAL_SEL = null; const d = new Date(S.ym.y, S.ym.m + 1, 1); S.ym = { y: d.getFullYear(), m: d.getMonth() }; render(); };
   $('refresh').onclick = load;
   $('dailyToggle').onclick = () => { S.showTable = !S.showTable; render(); };
   $('q').addEventListener('input', () => renderTx());
