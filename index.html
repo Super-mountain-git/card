@@ -157,6 +157,18 @@
   .error { background: var(--surface); border-radius: 16px; padding: 24px; color: var(--up); font-size: 14px; }
   .muted { color: var(--text-3); }
   .skeleton { color: transparent !important; background: var(--surface-2); border-radius: 8px; }
+
+  /* mileage */
+  .mile-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 20px; }
+  @media (max-width: 700px) { .mile-tiles { grid-template-columns: repeat(2, 1fr); } }
+  .mt { background: var(--surface-2); border-radius: 14px; padding: 14px; min-width: 0; }
+  .mt .l { font-size: 12px; color: var(--text-3); margin-bottom: 6px; }
+  .mt .v { font-size: 20px; font-weight: 700; letter-spacing: -0.4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mt .v small { font-size: 13px; font-weight: 600; margin-left: 2px; color: var(--text-2); }
+  .mt .n { font-size: 11.5px; color: var(--text-3); margin-top: 5px; line-height: 1.4; }
+  .mini { font-size: 14px; font-weight: 700; margin: 6px 0 8px; color: var(--text-2); }
+  .mile-gauge { height: 6px; background: var(--line); border-radius: 4px; overflow: hidden; margin-top: 7px; }
+  .mile-gauge > div { height: 100%; background: var(--accent); border-radius: 4px; }
   .footnote { margin-top: 18px; font-size: 12px; color: var(--text-3); text-align: center; }
 </style>
 </head>
@@ -234,6 +246,17 @@
 
     </div>
 
+    <!-- mileage -->
+    <section class="card span-12" id="mileCard">
+      <h2>✈️ 대한항공 마일리지</h2>
+      <p class="sub">카드 내역으로 계산한 추정치예요 · 1,000원당 1마일 + 커피·편의점·주유·택시·백화점은 1마일 더 (추가분 월 1,000마일까지)</p>
+      <div class="mile-tiles" id="mileTiles"></div>
+      <div class="mini">누적 마일리지</div>
+      <div class="chart" id="mileChart"></div>
+      <div class="mini" style="margin-top:18px">월별 적립</div>
+      <div class="chart" id="mileBars"></div>
+    </section>
+
     <!-- transactions -->
     <section class="card span-12">
       <h2>어디서 얼마 썼을까</h2><p class="sub" id="txSub">결제 내역</p>
@@ -261,7 +284,7 @@
     const a = Math.abs(n);
     if (a >= 100000000) return (n / 100000000).toFixed(1).replace(/\.0$/, '') + '억';
     if (a >= 10000) return (n / 10000).toFixed(a >= 100000 ? 0 : 1).replace(/\.0$/, '') + '만';
-    if (a >= 1000) return (n / 1000).toFixed(0) + '천';
+    if (a >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, '') + '천';
     return String(Math.round(n));
   };
   const DOW = ['일', '월', '화', '수', '목', '금', '토'];
@@ -275,6 +298,7 @@
     const done = d => {
       S.loading = false; $('refresh').classList.remove('spin');
       S.rows = (d.rows || []).map(r => ({ t: new Date(r[0]), card: r[1], type: r[2], merchant: r[3], amount: Number(r[4]) || 0, inst: r[5], cat: r[6] || '기타' }));
+      S.mileage = d.mileage || S.mileage || null;
       S.updated = new Date();
       $('err').innerHTML = '';
       $('dot').classList.remove('off');
@@ -428,6 +452,7 @@
       <div class="meta">${g.cnt}회 결제</div><div class="pct">${(g.amt / D.total * 100).toFixed(1)}%</div></li>`).join('')
       : '<div class="empty">아직 결제 내역이 없어요</div>';
 
+    renderMileage(D);
     renderTx(D);
   }
 
@@ -461,10 +486,9 @@
   /* ───────── charts (hand-built SVG) ───────── */
   function niceMax(v) {
     if (v <= 0) return 10000;
-    const p = Math.pow(10, Math.floor(Math.log10(v)));
-    const n = v / p;
-    const step = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10;
-    return step * p;
+    const raw = v / 4, p = Math.pow(10, Math.floor(Math.log10(raw))), n = raw / p;
+    const step = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(c => n <= c + 1e-9) * p;
+    return step * 4;
   }
 
   function frame(el, h) {
@@ -614,6 +638,183 @@
     svg.addEventListener('mouseleave', leave);
   }
 
+
+  /* ───────── mileage (대한항공 스카이패스, 추정) ───────── */
+  const MILE = {
+    EXC: /바로알림|한국전력|대륜이엔에스|도시가스|수도사업|국세|지방세|사회보험|도로공사|하이패스|고속버스|후불교통|등록금/,
+    TAXI: /택시|onda|카카오T/i,
+    GAS: /주유|오일|SK에너지|GS칼텍스|S-OIL|LPG|충전소|의정부셀프|유업/i,
+    DEPT: /백화점|갤러리아|AK플라자|NC /,
+    CAP: 1000
+  };
+  function mileOf(r) {
+    const m = String(r.merchant || '');
+    if (MILE.EXC.test(m) && !MILE.TAXI.test(m)) return { b: 0, s: false };
+    const b = Math.sign(r.amount) * Math.round(Math.abs(r.amount) / 1000);
+    const s = r.cat === '카페' || r.cat === '편의점' || MILE.TAXI.test(m) || MILE.GAS.test(m) || MILE.DEPT.test(m);
+    return { b, s };
+  }
+  const dayKey = d => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  const ymKey = d => d.getFullYear() * 100 + d.getMonth();
+  function parseYMD(s) {
+    const m = String(s || '').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+    return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+  }
+  function mileCompute() {
+    const rows = S.rows.slice().sort((a, b) => a.t - b.t);
+    if (!rows.length) return null;
+    const used = {}, months = {}, perDay = {};
+    rows.forEach(r => {
+      const { b, s } = mileOf(r);
+      const mk = ymKey(r.t);
+      let e = 0;
+      if (s) {
+        const u = used[mk] || 0;
+        e = b > 0 ? Math.min(b, MILE.CAP - u) : Math.max(b, -u);
+        used[mk] = u + e;
+      }
+      const mo = months[mk] || (months[mk] = { base: 0, extra: 0 });
+      mo.base += b; mo.extra += e;
+      const dk = dayKey(r.t);
+      perDay[dk] = (perDay[dk] || 0) + b + e;
+    });
+    // daily cumulative from first day to today
+    const start = new Date(rows[0].t.getFullYear(), rows[0].t.getMonth(), rows[0].t.getDate());
+    const now = today(); const end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const days = [], est = [], inc = [];
+    let c = 0;
+    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+      const v = perDay[dayKey(d)] || 0; c += v;
+      days.push(new Date(d)); est.push(c); inc.push(v);
+    }
+    // anchor to the confirmed balance
+    const base = S.mileage && S.mileage.base ? Number(S.mileage.base) : 0;
+    const aDate = S.mileage ? parseYMD(S.mileage.date) : null;
+    let ai = -1;
+    if (base && aDate) { ai = days.findIndex(d => dayKey(d) === dayKey(aDate)); if (ai < 0 && aDate > end) ai = days.length - 1; }
+    const estA = ai >= 0 ? est[ai] : 0;
+    const k = ai >= 0 && estA > 0 ? base / estA : 1;
+    const disp = est.map((v, i) => ai < 0 ? v : (i <= ai ? v * k : base + (v - estA)));
+    return { days, est, inc, disp, months, base, aDate, ai };
+  }
+
+  function renderMileage(D) {
+    const M = mileCompute();
+    if (!M) { $('mileTiles').innerHTML = '<div class="empty">내역이 없어요</div>'; $('mileChart').innerHTML = ''; $('mileBars').innerHTML = ''; return; }
+    const mk = D.y * 100 + D.m;
+    const pmDate = new Date(D.y, D.m - 1, 1), ppDate = new Date(D.y, D.m - 2, 1);
+    const pmk = ymKey(pmDate), ppk = ymKey(ppDate);
+    const tot = o => o ? o.base + o.extra : 0;
+    const cur = M.months[mk], prev = M.months[pmk], pp = M.months[ppk];
+    const nowVal = Math.round(M.disp[M.disp.length - 1]);
+    // full months average (exclude the current calendar month)
+    const nowMk = ymKey(today());
+    const keys = Object.keys(M.months).map(Number).filter(x => x !== nowMk).sort((a, b) => a - b);
+    const full = keys.slice(1); // first month is usually partial
+    const avgKeys = full.length ? full : keys;
+    const avg = avgKeys.length ? avgKeys.reduce((s, x) => s + tot(M.months[x]), 0) / avgKeys.length : 0;
+    const last3 = avgKeys.slice(-3);
+    const avg3 = last3.length ? last3.reduce((s, x) => s + tot(M.months[x]), 0) / last3.length : 0;
+    const mName = x => (x % 100 + 1) + '월';
+    const diff = tot(prev) - tot(pp);
+    const extraUsed = cur ? cur.extra : 0;
+    const aTxt = M.aDate ? `${M.aDate.getMonth() + 1}/${M.aDate.getDate()} 확인 ${fmt(M.base)} 기준` : '확인값 없음 (추정)';
+    $('mileTiles').innerHTML = `
+      <div class="mt"><div class="l">지금까지 모은 마일리지</div><div class="v">${fmt(nowVal)}<small>마일</small></div><div class="n">${aTxt}</div></div>
+      <div class="mt"><div class="l">${D.m + 1}월 ${D.isCur ? '적립 중' : '적립'}</div><div class="v">+${fmt(tot(cur))}<small>마일</small></div>
+        <div class="n">추가 적립 ${fmt(extraUsed)} / 1,000</div><div class="mile-gauge"><div style="width:${Math.min(100, extraUsed / 10).toFixed(1)}%"></div></div></div>
+      <div class="mt"><div class="l">${pmDate.getMonth() + 1}월 적립</div><div class="v">+${fmt(tot(prev))}<small>마일</small></div>
+        <div class="n">${pp ? `${ppDate.getMonth() + 1}월보다 <span class="delta ${diff >= 0 ? 'down' : 'up'}">${diff >= 0 ? '▲' : '▼'} ${fmt(Math.abs(diff))}</span>` : '&nbsp;'}</div></div>
+      <div class="mt"><div class="l">한 달 평균 적립</div><div class="v">+${fmt(avg)}<small>마일</small></div><div class="n">최근 3개월 평균 ${fmt(avg3)}</div></div>`;
+    mileLine($('mileChart'), M);
+    mileBarChart($('mileBars'), M, mk);
+  }
+
+  function mileLine(el, M) {
+    const f = frame(el, 210);
+    const n = M.days.length;
+    const vals = M.disp;
+    const lo = Math.min(0, ...vals);
+    const max = niceMax(Math.max(...vals, 1));
+    const xAt = i => f.pad.l + (n <= 1 ? 0 : f.iw * i / (n - 1));
+    const yAt = v => f.pad.t + f.ih - ((v - lo) / (max - lo)) * f.ih;
+    const path = vals.map((v, i) => `${i ? 'L' : 'M'}${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`).join('');
+    const area = `${path} L${xAt(n - 1)},${f.pad.t + f.ih} L${xAt(0)},${f.pad.t + f.ih} Z`;
+    // month ticks
+    let ticks = '', lastX = -99;
+    M.days.forEach((d, i) => {
+      if (d.getDate() === 1 || i === 0) {
+        const x = xAt(i); if (x - lastX < (f.narrow ? 34 : 40)) return; lastX = x;
+        ticks += `<text x="${x}" y="${f.H - 6}" text-anchor="middle">${d.getMonth() + 1}월</text>`;
+      }
+    });
+    const li = n - 1;
+    const anchor = M.ai >= 0 && M.ai < li ? `<circle cx="${xAt(M.ai)}" cy="${yAt(vals[M.ai])}" r="3.5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/>` : '';
+    el.innerHTML = `<svg viewBox="0 0 ${f.W} ${f.H}" role="img" aria-label="누적 마일리지 선 차트">
+      <defs><linearGradient id="gm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".18"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>
+      ${yAxis(f, max)}
+      <path d="${area}" fill="url(#gm)"/>
+      <path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+      ${anchor}
+      <circle cx="${xAt(li)}" cy="${yAt(vals[li])}" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>
+      <text x="${xAt(li)}" y="${yAt(vals[li]) - 10}" text-anchor="end" fill="var(--text)" font-size="12" font-weight="700">${fmt(vals[li])}</text>
+      <g class="axis">${ticks}</g>
+      <line class="xh" x1="0" x2="0" y1="${f.pad.t}" y2="${f.pad.t + f.ih}" stroke="var(--text-3)" opacity="0"/>
+      <circle class="m1" r="4" fill="var(--accent)" stroke="var(--surface)" stroke-width="2" opacity="0"/>
+      <rect x="${f.pad.l}" y="${f.pad.t}" width="${f.iw}" height="${f.ih}" fill="transparent"/></svg>`;
+    const svg = el.querySelector('svg'), xh = svg.querySelector('.xh'), m1 = svg.querySelector('.m1');
+    const move = e => {
+      const pt = e.touches ? e.touches[0] : e;
+      const rect = svg.getBoundingClientRect(), sc = rect.width / f.W;
+      const x = (pt.clientX - rect.left) / sc;
+      const i = Math.max(0, Math.min(n - 1, Math.round((x - f.pad.l) / f.iw * (n - 1))));
+      const cx = xAt(i), cy = yAt(vals[i]);
+      xh.setAttribute('x1', cx); xh.setAttribute('x2', cx); xh.setAttribute('opacity', .5);
+      m1.setAttribute('cx', cx); m1.setAttribute('cy', cy); m1.setAttribute('opacity', 1);
+      const d = M.days[i];
+      tipAt(el, cx * sc, cy * sc, `<div><b>${d.getMonth() + 1}월 ${d.getDate()}일</b></div><div>${fmt(vals[i])} 마일리지</div>` +
+        (M.inc[i] ? `<div><span class="k">그날</span>${M.inc[i] > 0 ? '+' : ''}${fmt(M.inc[i])}</div>` : '') +
+        (i === M.ai ? '<div class="k">✓ 확인한 날</div>' : ''));
+    };
+    const leave = () => { hideTip(el); xh.setAttribute('opacity', 0); m1.setAttribute('opacity', 0); };
+    svg.addEventListener('mousemove', move);
+    svg.addEventListener('touchstart', move, { passive: true });
+    svg.addEventListener('touchmove', move, { passive: true });
+    svg.addEventListener('mouseleave', leave);
+  }
+
+  function mileBarChart(el, M, selKey) {
+    const keys = Object.keys(M.months).map(Number).sort((a, b) => a - b);
+    const f = frame(el, 190);
+    const vals = keys.map(k => M.months[k].base + M.months[k].extra);
+    const max = niceMax(Math.max(...vals, 1));
+    const n = keys.length, slot = f.iw / Math.max(n, 1);
+    const bw = Math.max(6, Math.min(36, slot - 8));
+    const xAt = i => f.pad.l + slot * i + slot / 2;
+    const base = f.pad.t + f.ih;
+    const yAt = v => f.pad.t + f.ih - (Math.max(v, 0) / max) * f.ih;
+    let bars = '', labels = '', hits = '';
+    keys.forEach((k, i) => {
+      const v = vals[i], x = xAt(i) - bw / 2, y = yAt(v), h = base - y, r = Math.min(4, bw / 2, h);
+      const sel = k === selKey;
+      if (v > 0) bars += `<path data-i="${i}" d="M${x},${base} V${y + r} Q${x},${y} ${x + r},${y} H${x + bw - r} Q${x + bw},${y} ${x + bw},${y + r} V${base} Z" fill="var(--accent)" opacity="${sel ? 1 : 0.45}"/>`;
+      labels += `<text x="${xAt(i)}" y="${f.H - 6}" text-anchor="middle"${sel ? ' style="fill:var(--text);font-weight:700"' : ''}>${k % 100 + 1}월</text>`;
+      hits += `<rect data-i="${i}" x="${f.pad.l + slot * i}" y="${f.pad.t}" width="${slot}" height="${f.ih}" fill="transparent"/>`;
+    });
+    el.innerHTML = `<svg viewBox="0 0 ${f.W} ${f.H}" role="img" aria-label="월별 마일리지 적립 막대 차트">${yAxis(f, max)}${bars}
+      <line x1="${f.pad.l}" x2="${f.W - f.pad.r}" y1="${base}" y2="${base}" stroke="var(--line)"/><g class="axis">${labels}</g><g>${hits}</g></svg>`;
+    const svg = el.querySelector('svg');
+    const show = e => {
+      const t = e.target.closest('[data-i]'); if (!t) return;
+      const i = +t.getAttribute('data-i'), k = keys[i], o = M.months[k];
+      const sc = el.clientWidth / f.W;
+      tipAt(el, xAt(i) * sc, yAt(vals[i]) * sc, `<div><b>${Math.floor(k / 100)}년 ${k % 100 + 1}월</b></div><div>+${fmt(vals[i])} 마일</div><div class="k">기본 ${fmt(o.base)} + 추가 ${fmt(o.extra)}</div>`);
+    };
+    svg.addEventListener('mousemove', show);
+    svg.addEventListener('touchstart', show, { passive: true });
+    svg.addEventListener('mouseleave', () => hideTip(el));
+  }
+
   /* ───────── utils / events ───────── */
   function pad(n) { return String(n).padStart(2, '0'); }
 
@@ -647,7 +848,7 @@
       }
     }
     rows.push([new Date(now.getFullYear(), now.getMonth(), Math.max(1, now.getDate() - 1), 18, 40).getTime(), '삼성(9296)', '취소', '우지커피다산', -5000, '일시불', '카페']);
-    return { rows };
+    return { rows, mileage: { base: 2500, date: (() => { const d = today(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + Math.max(1, d.getDate() - 3); })() } };
   }
 
   /* ───────── start ───────── */
