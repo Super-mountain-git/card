@@ -57,7 +57,17 @@
 
   /* header */
   .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-  .brand { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; }
+  @font-face { font-family: "SanTitle"; src: url("title-font.woff") format("woff"); font-weight: 700; font-display: swap; }
+  :root { --steel: linear-gradient(180deg, #6b727b 0%, #9aa1aa 25%, #3d434b 50%, #232830 60%, #737a83 80%, #4a5058 100%); --steel-line: #9aa1aa; }
+  @media (prefers-color-scheme: dark) {
+    :root { --steel: linear-gradient(180deg, #ffffff 0%, #eceff3 22%, #b3b9c2 48%, #6c727b 58%, #e3e7ec 80%, #a2a8b1 100%); --steel-line: #c5cad1; }
+  }
+  .brand-big, .brand-small { background: var(--steel); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .brand-big { font-family: "SanTitle", "Palatino", Georgia, serif; font-weight: 700; font-size: 28px; letter-spacing: 7px;
+    text-transform: uppercase; line-height: 1.05; filter: drop-shadow(0 1px 0 rgba(0,0,0,.35)); }
+  .brand-line { height: 1px; width: 220px; max-width: 70vw; margin: 7px 0 5px; background: linear-gradient(90deg, transparent, var(--steel-line), transparent); }
+  .brand-small { font-size: 10.5px; letter-spacing: 4.2px; font-weight: 700; }
+  .top .live { margin-top: 8px; }
   .live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: #2fc26a; box-shadow: 0 0 0 0 rgba(47,194,106,.5); animation: pulse 2s infinite; }
   .dot.off { background: var(--text-3); animation: none; }
@@ -208,7 +218,7 @@
 <div class="wrap">
   <div class="top">
     <div>
-      <div class="brand">San AMERICAN EXPRESS</div>
+      <div class="brand"><div class="brand-big">San</div><div class="brand-line"></div><div class="brand-small">AMERICAN EXPRESS</div></div>
       <div class="live"><span class="dot off" id="dot"></span><span id="updated">불러오는 중…</span></div>
     </div>
     <button class="icon-btn" id="refresh" title="새로고침" aria-label="새로고침">
