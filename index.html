@@ -169,6 +169,38 @@
   .mini { font-size: 14px; font-weight: 700; margin: 6px 0 8px; color: var(--text-2); }
   .mile-gauge { height: 6px; background: var(--line); border-radius: 4px; overflow: hidden; margin-top: 7px; }
   .mile-gauge > div { height: 100%; background: var(--accent); border-radius: 4px; }
+
+  /* benefits */
+  .bf-toggle { width: 100%; border: 0; background: var(--accent); color: #fff; font: inherit; font-size: 15px; font-weight: 700;
+    padding: 14px 16px; border-radius: 14px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+  .bf-toggle .chev { transition: transform .2s; }
+  .bf-toggle.open .chev { transform: rotate(180deg); }
+  .bf-perf { margin: 14px 0 12px; font-size: 13px; color: var(--text-2); background: var(--surface-2); border-radius: 12px; padding: 10px 12px; line-height: 1.5; }
+  .bf-perf b { font-variant-numeric: tabular-nums; }
+  .bf-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .bf-btn { border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 600;
+    padding: 12px 9px; min-width: 0; border-radius: 12px; cursor: pointer; text-align: left; display: flex; gap: 8px; align-items: center; }
+  .bf-btn span:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bf-btn .cnt { margin-left: auto; flex-shrink: 0; font-size: 11px; color: var(--text-3); font-weight: 500; }
+  .bf-btn.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+  .bf-detail { margin-top: 12px; background: var(--surface-2); border-radius: 14px; padding: 16px; }
+  .bf-detail h3 { margin: 0 0 6px; font-size: 15px; }
+  .bf-rule { font-size: 13px; color: var(--text-2); line-height: 1.55; margin-bottom: 10px; }
+  .bf-badge { display: inline-block; font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 8px; margin-bottom: 10px; }
+  .bf-badge.ok { background: rgba(47,194,106,.15); color: #2fa860; } .bf-badge.no { background: rgba(228,41,57,.12); color: var(--up); }
+  .bf-uses { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+  .bf-use { border: 1px dashed var(--text-3); background: transparent; color: var(--text-2); font: inherit; font-size: 13px;
+    padding: 9px 8px; border-radius: 10px; cursor: pointer; text-align: center; }
+  .bf-use.used { border: 1px solid var(--accent); background: var(--accent); color: #fff; font-weight: 600; }
+  .bf-use small { display: block; font-size: 11px; opacity: .85; margin-top: 2px; font-weight: 500; }
+  .bf-note { font-size: 12px; color: var(--text-3); margin-top: 8px; line-height: 1.5; }
+  .bf-tabs { display: flex; gap: 6px; margin: 4px 0 10px; }
+  .bf-tab { border: 0; background: var(--surface); color: var(--text-2); font: inherit; font-size: 13px; font-weight: 600; padding: 8px 12px; border-radius: 999px; cursor: pointer; }
+  .bf-tab.on { background: var(--text); color: var(--surface); }
+  .bf-zone { font-size: 12px; color: var(--text-3); margin: 10px 0 6px; font-weight: 600; }
+  .bf-shops { display: flex; flex-wrap: wrap; gap: 6px; }
+  .bf-shops span { background: var(--surface); border-radius: 8px; padding: 6px 9px; font-size: 13px; }
+  .bf-reset { border: 0; background: none; color: var(--text-3); font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; padding: 0; margin-top: 10px; }
   .footnote { margin-top: 18px; font-size: 12px; color: var(--text-3); text-align: center; }
 </style>
 </head>
@@ -242,6 +274,16 @@
     <section class="card">
       <h2>많이 쓴 곳 TOP 5</h2><p class="sub">가맹점별 합계</p>
       <ul class="rank" id="merList"></ul>
+    </section>
+
+    <!-- card benefits -->
+    <section class="card">
+      <button class="bf-toggle" id="bfToggle" aria-expanded="false">💳 카드 혜택 이용처 <span class="chev">▾</span></button>
+      <div id="bfPanel" hidden>
+        <div class="bf-perf" id="bfPerf"></div>
+        <div class="bf-btns" id="bfBtns"></div>
+        <div class="bf-detail" id="bfDetail" hidden></div>
+      </div>
     </section>
 
     </div>
@@ -453,6 +495,7 @@
       : '<div class="empty">아직 결제 내역이 없어요</div>';
 
     renderMileage(D);
+    renderBenefits();
     renderTx(D);
   }
 
@@ -772,9 +815,10 @@
       xh.setAttribute('x1', cx); xh.setAttribute('x2', cx); xh.setAttribute('opacity', .5);
       m1.setAttribute('cx', cx); m1.setAttribute('cy', cy); m1.setAttribute('opacity', 1);
       const d = M.days[i];
-      tipAt(el, cx * sc, cy * sc, `<div><b>${d.getMonth() + 1}월 ${d.getDate()}일</b></div><div>${fmt(vals[i])} 마일리지</div>` +
-        (M.inc[i] ? `<div><span class="k">그날</span>${M.inc[i] > 0 ? '+' : ''}${fmt(M.inc[i])}</div>` : '') +
-        (i === M.ai ? '<div class="k">✓ 확인한 날</div>' : ''));
+      const g = M.inc[i];
+      tipAt(el, cx * sc, cy * sc, `<div><b>${d.getMonth() + 1}월 ${d.getDate()}일</b></div>` +
+        (g > 0 ? `<div>+ ${fmt(g)} 마일 적립</div>` : g < 0 ? `<div>− ${fmt(-g)} 마일 (취소)</div>` : '') +
+        `<div>합계 ${fmt(vals[i])} 마일리지</div>`);
     };
     const leave = () => { hideTip(el); xh.setAttribute('opacity', 0); m1.setAttribute('opacity', 0); };
     svg.addEventListener('mousemove', move);
@@ -814,6 +858,93 @@
     svg.addEventListener('touchstart', show, { passive: true });
     svg.addEventListener('mouseleave', () => hideTip(el));
   }
+
+
+  /* ───────── card benefits ───────── */
+  const BENEFITS = [
+    { id: 'lounge', icon: '🛋️', name: '라운지 이용권', title: '인천공항 라운지 이용권', times: 2, perf: true,
+      rule: '<b>연 2회</b> 이용할 수 있어요.<br>전월 실적 30만원 이상일 때 제공돼요.' },
+    { id: 'coffee', icon: '☕', name: '공항 커피 무료', title: '공항 커피 무료', times: 0, perf: true,
+      rule: '<b>통합 일 1회</b> 제공돼요.<br>전월 일시불 및 할부 이용금액 30만원 이상 시 제공됩니다.' },
+    { id: 'valet', icon: '🚗', name: '발렛 이용', title: '인천공항 발렛 이용권', times: 6, monthly: true, perf: true,
+      rule: '<b>월 1회, 총 6회</b> 이용할 수 있어요.<br>전월 실적 30만원 이상일 때 제공돼요.' },
+    { id: 'artisee', icon: '🥐', name: '아티제', title: '아티제 아메리카노 무료', times: 6, monthly: true,
+      rule: '아티제 <b>제조 음료 구매 시</b> 아메리카노(P) 무료<br><b>월 1회, 연 6회</b> 이용할 수 있어요.' },
+    { id: 'baek', icon: '🍦', name: '백미당', title: '백미당 음료·아이스크림 무료', times: 2, monthly: true,
+      rule: '백미당 전 메뉴(<b>베이커리류 제외</b>) 중 1개 구매 시<br>아메리카노(R), 백미당 라떼(R), 소프트아이스크림 중 <b>택 1 무료</b><br><b>월 1회, 연 2회</b> 이용할 수 있어요.' },
+  ];
+  const AIRPORT = {
+    icn: [
+      { zone: '제1여객터미널 면세 지역', shops: ['배스킨라빈스', '커피빈', '잠바주스', '엔제리너스', '리브팜', '던킨', '크리스피크림 도넛', '커피앳웍스'] },
+      { zone: '제2여객터미널 면세 지역', shops: ['커피앳웍스', '던킨', '쇼콜라팔레트', '크리스피크림 도넛', '리나스'] },
+    ],
+    gmp: [{ zone: '김포공항', shops: ['옐로우인더화이트'] }],
+  };
+  const BF_STORE = 'card-benefits-v1';
+  const BF = { open: false, sel: null, airport: 'icn', uses: {} };
+  try { BF.uses = JSON.parse(localStorage.getItem(BF_STORE) || '{}') || {}; } catch (e) { BF.uses = {}; }
+  const bfSave = () => { try { localStorage.setItem(BF_STORE, JSON.stringify(BF.uses)); } catch (e) {} };
+  const bfUsedCount = b => (BF.uses[b.id] || []).filter(Boolean).length;
+
+  function prevMonthSpend() {
+    const n = today(), a = new Date(n.getFullYear(), n.getMonth() - 1, 1), b = new Date(n.getFullYear(), n.getMonth(), 1);
+    return { month: a.getMonth() + 1, amt: S.rows.filter(r => r.t >= a && r.t < b).reduce((s, r) => s + r.amount, 0) };
+  }
+
+  function renderBenefits() {
+    $('bfToggle').classList.toggle('open', BF.open);
+    $('bfToggle').setAttribute('aria-expanded', BF.open);
+    $('bfPanel').hidden = !BF.open;
+    if (!BF.open) return;
+    const p = prevMonthSpend(), ok = p.amt >= 300000;
+    $('bfPerf').innerHTML = `전월(${p.month}월) 이용 <b>${won(p.amt)}</b> · ` +
+      (ok ? '<span class="bf-badge ok" style="margin:0">30만원 달성 ✓</span>' : `<span class="bf-badge no" style="margin:0">30만원까지 ${won(300000 - p.amt)}</span>`);
+    $('bfBtns').innerHTML = BENEFITS.map(b => `<button class="bf-btn${BF.sel === b.id ? ' on' : ''}" data-bf="${b.id}">
+      <span>${b.icon}</span><span>${b.name}</span>${b.times ? `<span class="cnt">${bfUsedCount(b)}/${b.times}</span>` : ''}</button>`).join('');
+    const b = BENEFITS.find(x => x.id === BF.sel);
+    $('bfDetail').hidden = !b;
+    if (!b) return;
+    let h = `<h3>${b.icon} ${b.title}</h3>`;
+    if (b.perf) h += `<div class="bf-badge ${ok ? 'ok' : 'no'}">${ok ? `이번 달 이용 가능 (${p.month}월 실적 달성)` : `이번 달은 이용 불가 (${p.month}월 실적 30만원 미달)`}</div>`;
+    h += `<div class="bf-rule">${b.rule}</div>`;
+    if (b.id === 'coffee') {
+      h += `<div class="bf-tabs"><button class="bf-tab${BF.airport === 'icn' ? ' on' : ''}" data-ap="icn">인천공항</button><button class="bf-tab${BF.airport === 'gmp' ? ' on' : ''}" data-ap="gmp">김포공항</button></div>`;
+      AIRPORT[BF.airport].forEach(z => { h += `<div class="bf-zone">${z.zone}</div><div class="bf-shops">${z.shops.map(x => `<span>${x}</span>`).join('')}</div>`; });
+    }
+    if (b.times) {
+      const arr = BF.uses[b.id] || [];
+      const nowM = ymKey(today());
+      const usedThisMonth = b.monthly && arr.some(d => d && ymKey(new Date(d)) === nowM);
+      h += `<div class="bf-zone">사용 기록 · ${bfUsedCount(b)}/${b.times}회</div><div class="bf-uses">`;
+      for (let i = 0; i < b.times; i++) {
+        const d = arr[i] ? new Date(arr[i]) : null;
+        h += `<button class="bf-use${d ? ' used' : ''}" data-use="${i}">${i + 1}회차 ${d ? '사용 ✓' : '사용'}${d ? `<small>${d.getFullYear() % 100}.${d.getMonth() + 1}.${d.getDate()}</small>` : ''}</button>`;
+      }
+      h += '</div>';
+      if (usedThisMonth) h += '<div class="bf-note">이번 달은 이미 사용했어요 (월 1회).</div>';
+      else if (bfUsedCount(b) >= b.times) h += '<div class="bf-note">올해 이용 횟수를 모두 사용했어요.</div>';
+      h += '<div class="bf-note">사용하면 회차 버튼을 눌러 표시해 두세요. 기록은 이 기기에 저장돼요.</div>';
+      if (bfUsedCount(b)) h += `<button class="bf-reset" data-reset="${b.id}">기록 모두 지우기</button>`;
+    }
+    $('bfDetail').innerHTML = h;
+  }
+
+  $('bfToggle').onclick = () => { BF.open = !BF.open; renderBenefits(); };
+  $('bfBtns').addEventListener('click', e => {
+    const t = e.target.closest('[data-bf]'); if (!t) return;
+    BF.sel = BF.sel === t.dataset.bf ? null : t.dataset.bf; renderBenefits();
+  });
+  $('bfDetail').addEventListener('click', e => {
+    const ap = e.target.closest('[data-ap]');
+    if (ap) { BF.airport = ap.dataset.ap; renderBenefits(); return; }
+    const rs = e.target.closest('[data-reset]');
+    if (rs) { if (confirm('사용 기록을 모두 지울까요?')) { delete BF.uses[rs.dataset.reset]; bfSave(); renderBenefits(); } return; }
+    const u = e.target.closest('[data-use]'); if (!u || !BF.sel) return;
+    const i = +u.dataset.use, arr = BF.uses[BF.sel] || (BF.uses[BF.sel] = []);
+    if (arr[i]) { if (!confirm(`${i + 1}회차 사용 표시를 취소할까요?`)) return; arr[i] = null; }
+    else arr[i] = new Date().toISOString();
+    bfSave(); renderBenefits();
+  });
 
   /* ───────── utils / events ───────── */
   function pad(n) { return String(n).padStart(2, '0'); }
