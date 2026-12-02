@@ -353,6 +353,31 @@
   }
   .cat-emo { margin-right: 6px; }
   .tx .ic.emo { font-size: 20px; }
+
+  /* richer 지난달 대비 detail */
+  .mom-big.tinted2 { border-radius: 18px; padding: 22px 20px 18px; margin: -6px; position: relative; overflow: hidden;
+    background: radial-gradient(120% 90% at 50% 0%, color-mix(in oklab, var(--mc) 22%, transparent), transparent 70%), var(--surface); }
+  @media (prefers-color-scheme: dark) {
+    .mom-big.tinted2 { background: radial-gradient(120% 90% at 50% 0%, color-mix(in oklab, var(--mcd) 24%, transparent), transparent 70%), var(--surface); }
+  }
+  .mom-big .mb-top { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-bottom: 8px; }
+  .mom-big .e { width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; font-size: 44px; margin: 0;
+    background: color-mix(in oklab, var(--mc) 16%, var(--surface)); box-shadow: 0 0 0 6px color-mix(in oklab, var(--mc) 8%, transparent); }
+  .mom-big .mb-pct { font-size: 15px; font-weight: 800; letter-spacing: -0.2px; }
+  .mom-big .h { color: var(--text) !important; font-size: 22px; }
+  .mom-big .mb-amt { font-size: 30px; font-weight: 900; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
+  .mb-bars { max-width: 520px; margin: 18px auto 4px; display: grid; gap: 10px; text-align: left; }
+  .mb-row { display: grid; grid-template-columns: 150px 1fr auto; gap: 10px; align-items: center; font-size: 13px; color: var(--text-2); }
+  .mb-row b { font-variant-numeric: tabular-nums; color: var(--text); }
+  .mb-row .tr { height: 12px; border-radius: 6px; background: var(--surface-2); overflow: hidden; }
+  .mb-row .fl { height: 100%; border-radius: 6px; background: var(--text-3); transition: width .6s; }
+  .mb-row .fl.prev { background: color-mix(in oklab, var(--text-3) 70%, var(--surface)); }
+  .mb-cup { margin-top: 14px; font-size: 13px; color: var(--text-2); }
+  .mb-cup b { color: var(--text); }
+  .cal-hint { font-size: 12px !important; font-weight: 600; color: var(--accent) !important; white-space: nowrap; }
+  .tile.open .tap-hint.cal-hint { transform: none; }
+  .tile.open .cal-hint { background: var(--accent-soft); padding: 3px 7px; border-radius: 7px; }
+  @media (max-width: 600px) { .mb-row { grid-template-columns: 1fr auto; } .mb-row .tr { grid-column: 1 / -1; order: 3; } .mom-big .mb-amt { font-size: 26px; } }
   .footnote { margin-top: 18px; font-size: 12px; color: var(--text-3); text-align: center; }
 </style>
 </head>
@@ -398,7 +423,7 @@
 
     <!-- tiles -->
     <section class="card tile span-3 tap" id="momTile" role="button" tabindex="0"><div class="t-label"><span id="tMoML">지난달 전체 대비</span><span class="tap-hint">›</span></div><div class="t-value" id="tMoM">–</div><div class="t-note two-line" id="tMoMn">&nbsp;</div></section>
-    <section class="card tile span-3 tap" id="avgTile" role="button" tabindex="0"><div class="t-label"><span>하루 평균</span><span class="tap-hint">›</span></div><div class="t-value" id="tAvg">–</div><div class="t-note" id="tAvgN">&nbsp;</div></section>
+    <section class="card tile span-3 tap" id="avgTile" role="button" tabindex="0"><div class="t-label"><span>일 평균 결제금액</span><span class="tap-hint cal-hint">📅 달력 ›</span></div><div class="t-value" id="tAvg">–</div><div class="t-note" id="tAvgN">&nbsp;</div></section>
     <section class="card tile span-3 tap" id="cntTile" role="button" tabindex="0"><div class="t-label"><span id="tCntL">결제 건수</span><span class="tap-hint">›</span></div><div class="t-value" id="tCnt">–</div><div class="t-note" id="tCntN">&nbsp;</div></section>
     <section class="card tile span-3 tap" id="topTile" role="button" tabindex="0"><div class="t-label"><span>가장 많이 쓴 품목</span><span class="tap-hint">›</span></div><div class="t-value" id="tTop">–</div><div class="t-note" id="tTopN">&nbsp;</div></section>
     <section class="card span-12 mom-card" id="momCard"><div class="mom-msg" id="momMsg"></div></section>
@@ -472,11 +497,13 @@
   /* ───────── format ───────── */
   const fmt = n => Math.round(n).toLocaleString('ko-KR');
   const won = n => fmt(n) + '원';
+  // 반올림하지 않고 소수 첫째 자리에서 잘라요 (49,736 → 4.9만)
+  const cut1 = x => (Math.floor(Math.abs(x) * 10) / 10 * Math.sign(x)).toFixed(1).replace(/\.0$/, '');
   const short = n => {
     const a = Math.abs(n);
-    if (a >= 100000000) return (n / 100000000).toFixed(1).replace(/\.0$/, '') + '억';
-    if (a >= 10000) return (n / 10000).toFixed(a >= 100000 ? 0 : 1).replace(/\.0$/, '') + '만';
-    if (a >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, '') + '천';
+    if (a >= 100000000) return cut1(n / 100000000) + '억';
+    if (a >= 10000) return cut1(n / 10000) + '만';
+    if (a >= 1000) return cut1(n / 1000) + '천';
     return String(Math.round(n));
   };
   const DOW = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1169,7 +1196,7 @@
     [Infinity, '유럽 왕복 항공권을 살 수 '],
   ];
   const moneyEx = n => (MONEY_EX.find(([lim]) => n < lim) || MONEY_EX[MONEY_EX.length - 1])[1];
-  const wonShort = n => n >= 10000 ? (Math.round(n / 1000) / 10).toString().replace(/\.0$/, '') + '만원' : fmt(n) + '원';
+  const wonShort = n => n >= 10000 ? cut1(n / 10000) + '만원' : fmt(n) + '원';
 
   function momStats(D) {
     const base = D.isCur ? D.prevSame : D.prevTotal;
@@ -1218,10 +1245,24 @@
         : '아직 괜찮지만 살짝 늘었어요.';
       body = `${warn}<br>이 돈이면 <b>${ex}있었어요.</b>${st.step >= 2 ? '<br>결제하기 전에 한 번 더 생각해 보아요 🙏' : ''}`;
     }
-    const tone = st.step === 0 ? 'flat' : st.save ? 'good' : 'bad';
-    el.innerHTML = `<div class="mom-big ${tone}"><div class="e">${emoji}</div><div class="h">${title}</div>
+    const mc = momColor(st.pct);
+    const hi = st.save ? 'var(--down)' : 'var(--up)';   // 아끼면 파랑, 더 쓰면 빨강으로 강조
+    const big = `<span class="mb-amt" style="color:${hi}">${won(st.abs)}</span>`;
+    const head = st.step === 0 ? (st.save ? `${big} 아끼셨어요` : `${big} 더 썼어요`)
+      : st.save ? `${st.step >= 3 || st.abs >= 100000 ? '무려 ' : ''}${big}을 아끼셨어요!` : `마이너스 ${big}이에요`;
+    const maxv = Math.max(st.base, D.total, 1);
+    const curName = D.isCur ? '이번 달' : `${D.m + 1}월`;
+    el.innerHTML = `<div class="mom-big tinted2" style="--mc:${mc.c};--mcd:${mc.d}">
+      <div class="mb-top"><div class="e">${emoji}</div>
+        <div class="mb-pct" style="color:${hi}">${st.pct > 0 ? '▲' : st.pct < 0 ? '▼' : ''} ${Math.abs(st.pct).toFixed(1)}%</div></div>
+      <div class="h">${head}</div>
       <div class="p">${body}</div>
-      <div class="facts"><span>${st.basisName} ${won(st.base)}</span><span>→ ${D.isCur ? '이번 달' : `${D.m + 1}월`} ${won(D.total)}</span><span>${st.pct > 0 ? '+' : ''}${st.pct.toFixed(1)}%</span>${cups ? `<span>☕ 아메리카노 약 ${fmt(cups)}잔</span>` : ''}</div></div>`;
+      <div class="mb-bars">
+        <div class="mb-row"><span class="lb">${st.basisName}</span><div class="tr"><div class="fl prev" style="width:${(st.base / maxv * 100).toFixed(1)}%"></div></div><b>${won(st.base)}</b></div>
+        <div class="mb-row"><span class="lb">${curName}</span><div class="tr"><div class="fl" style="width:${(D.total / maxv * 100).toFixed(1)}%;background:${hi}"></div></div><b style="color:${hi}">${won(D.total)}</b></div>
+      </div>
+      ${cups ? `<div class="mb-cup">☕ 아메리카노로 치면 약 <b>${fmt(cups)}잔</b>${st.save ? ' 아낀 셈이에요' : '만큼 더 쓴 셈이에요'}</div>` : ''}
+    </div>`;
   }
 
   /* ───────── 칸 눌러서 펼치기: 달력 / 품목 TOP5 ───────── */
@@ -1249,12 +1290,12 @@
     if (PANEL === 'cal') renderCalendar(D);
     if (PANEL === 'top') renderTop5(D);
   }
-  const calAmt = n => n >= 10000 ? (n / 10000).toFixed(n >= 100000 ? 0 : 1).replace(/\.0$/, '') + '만' : fmt(n);
+  const calAmt = n => n >= 10000 ? cut1(n / 10000) + '만' : fmt(n);
   function renderCalendar(D) {
     const first = new Date(D.y, D.m, 1).getDay();
     const max = Math.max(...D.daily, 1);
     const now = today();
-    let h = `<div class="cal-head"><h2>📅 ${D.m + 1}월 달력</h2><p class="sub">하루 평균 ${won(D.elapsed ? D.total / D.elapsed : 0)}</p></div><div class="cal-grid">`;
+    let h = `<div class="cal-head"><h2>📅 ${D.m + 1}월 달력</h2><p class="sub">일 평균 결제금액 ${won(D.elapsed ? D.total / D.elapsed : 0)}</p></div><div class="cal-grid">`;
     ['일', '월', '화', '수', '목', '금', '토'].forEach((w, i) => h += `<div class="cal-dow${i === 0 ? ' sun' : i === 6 ? ' sat' : ''}">${w}</div>`);
     for (let i = 0; i < first; i++) h += '<div class="cal-day empty"></div>';
     for (let d = 1; d <= D.days; d++) {
