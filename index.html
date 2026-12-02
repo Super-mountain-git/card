@@ -268,6 +268,28 @@
   .mom-msg.bad { background: rgba(228,41,57,.12); color: var(--up); }
   .mom-msg.flat { background: var(--surface-2); color: var(--text-2); }
   .mom-msg small { display: block; font-weight: 500; opacity: .8; margin-top: 4px; font-size: 11.5px; }
+
+  /* budget thermometer */
+  .hero { display: grid; grid-template-columns: 1fr auto; column-gap: 16px; align-items: start; }
+  .hero-main { min-width: 0; }
+  .hero .hero-foot { grid-column: 1 / -1; }
+  .thermo { display: flex; align-items: center; gap: 14px; padding: 4px 4px 0 0; }
+  .thermo .face { font-size: 54px; line-height: 1; transition: transform .3s; }
+  .thermo .info { text-align: left; min-width: 118px; }
+  .thermo .deg { font-size: 30px; font-weight: 800; letter-spacing: -1px; font-variant-numeric: tabular-nums; line-height: 1.05; }
+  .thermo .cap { font-size: 12px; color: var(--text-3); margin-top: 4px; line-height: 1.45; }
+  .thermo .cap b { color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .thermo svg { display: block; flex-shrink: 0; }
+  @media (max-width: 600px) {
+    .hero { column-gap: 8px; }
+    .thermo { flex-direction: column; gap: 4px; align-items: center; padding: 0; }
+    .thermo .face { font-size: 34px; }
+    .thermo .info { display: none; }
+    .thermo-m { display: block !important; grid-column: 1 / -1; }
+    .hero-num { font-size: 32px; }
+  }
+  .thermo-m { display: none; margin-top: 12px; font-size: 13px; color: var(--text-2); line-height: 1.5; }
+  .thermo-m b { font-variant-numeric: tabular-nums; }
   .footnote { margin-top: 18px; font-size: 12px; color: var(--text-3); text-align: center; }
 </style>
 </head>
@@ -300,10 +322,14 @@
 
   <div class="grid" id="app">
     <!-- hero -->
-    <section class="card span-12">
-      <div class="hero-label" id="heroLabel">이번 달 쓴 돈</div>
-      <div class="hero-num" id="heroNum"><span class="skeleton">000,000</span><small>원</small></div>
-      <div class="delta-line" id="heroDelta">&nbsp;</div>
+    <section class="card span-12 hero">
+      <div class="hero-main">
+        <div class="hero-label" id="heroLabel">이번 달 쓴 돈</div>
+        <div class="hero-num" id="heroNum"><span class="skeleton">000,000</span><small>원</small></div>
+        <div class="delta-line" id="heroDelta">&nbsp;</div>
+      </div>
+      <div class="thermo" id="thermo" aria-label="한 달 예산 온도계"></div>
+      <div class="thermo-m" id="thermoM"></div>
       <div class="hero-foot" id="heroFoot"></div>
     </section>
 
@@ -503,6 +529,7 @@
     // hero
     $('heroLabel').textContent = `${D.m + 1}월에 쓴 돈` + (D.isCur ? ` (1일~${D.elapsed}일)` : '');
     $('heroNum').innerHTML = `${fmt(D.total)}<small>원</small>`;
+    renderThermo(D);
     const diffSame = D.total - D.prevSame;
     const basis = D.isCur ? `지난달 같은 기간(1~${D.elapsed}일)보다` : `지난달보다`;
     const base = D.isCur ? D.prevSame : D.prevTotal;
@@ -1198,6 +1225,42 @@
     $(id).addEventListener('click', () => setPanel(p));
     $(id).addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPanel(p); } });
   });
+
+
+  /* ───────── 한 달 예산 온도계 ───────── */
+  const BUDGET = 1000000;   // 한 달 예산(원) — 바꾸고 싶으면 이 숫자만 고치면 돼요
+  // 5도 단위: 0, 5, 10 … 100(이상)
+  const T_FACE = ['🤩','😎','🥰','😆','😄','😁','😀','😃','😊','☺️','😇','😌','🙂','😶','😐','😕','😟','😥','😰','😱','🤯'];
+  const T_COLOR = ['#9fd3ff','#8fcbff','#7fc2ff','#6fb8ff','#62aefc','#57a4fa','#4d9bf8','#4492f7','#3b8af6','#3584f6','#3182f6','#2f7cf0','#2f76e8',
+                   '#2fb3c9','#34c38f','#a3c93a','#f5c518','#f59e0b','#f97316','#ef4444','#d61f2c'];
+  const T_WORD = ['아주 여유로워요','아주 여유로워요','여유로워요','여유로워요','여유로워요','좋아요','좋아요','좋아요','괜찮아요','괜찮아요','괜찮아요','괜찮아요','아직 괜찮아요',
+                  '조금씩 차오르는 중','슬슬 신경 쓸 때','조심할 때예요','많이 썼어요','한도가 가까워요','거의 다 썼어요','한도 직전이에요','한도를 넘었어요'];
+  function renderThermo(D) {
+    const spent = Math.max(0, D.total), pct = spent / BUDGET * 100;
+    const lv = Math.min(20, Math.floor(pct / 5));          // 0~20 단계
+    const deg = Math.round(Math.min(pct, 999));
+    const color = T_COLOR[lv], face = T_FACE[lv];
+    const left = BUDGET - spent;
+    const daysLeft = D.isCur ? D.days - D.elapsed + 1 : 0;
+    // SVG 온도계
+    const W = 38, H = 150, tubeX = 13, tubeW = 12, top = 8, bulbR = 13, bulbCy = H - bulbR - 2, tubeBottom = bulbCy - 4;
+    const fillH = (tubeBottom - top) * Math.min(pct, 100) / 100;
+    let ticks = '';
+    for (let t = 0; t <= 100; t += 25) { const y = tubeBottom - (tubeBottom - top) * t / 100; ticks += `<line x1="${tubeX + tubeW + 3}" x2="${tubeX + tubeW + (t % 50 ? 6 : 9)}" y1="${y}" y2="${y}" stroke="var(--text-3)" stroke-width="1"/>`; }
+    const svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="예산 ${deg}도">
+      <rect x="${tubeX}" y="${top - 2}" width="${tubeW}" height="${tubeBottom - top + 8}" rx="${tubeW / 2}" fill="var(--surface-2)" stroke="var(--line)"/>
+      <circle cx="${tubeX + tubeW / 2}" cy="${bulbCy}" r="${bulbR}" fill="var(--surface-2)" stroke="var(--line)"/>
+      <rect x="${tubeX + 3}" y="${tubeBottom - fillH}" width="${tubeW - 6}" height="${fillH + 6}" rx="${(tubeW - 6) / 2}" fill="${color}" style="transition:all .5s"/>
+      <circle cx="${tubeX + tubeW / 2}" cy="${bulbCy}" r="${bulbR - 4}" fill="${color}"/>
+      ${ticks}</svg>`;
+    $('thermo').innerHTML = `<div class="face">${face}</div>${svg}
+      <div class="info"><div class="deg" style="color:${color}">${deg}°</div>
+      <div class="cap">${T_WORD[lv]}<br>예산 <b>${wonShort(BUDGET)}</b> 중<br>${left >= 0 ? `남은 돈 <b>${won(left)}</b>` : `<b style="color:var(--up)">${won(-left)} 초과</b>`}
+      ${daysLeft > 0 && left > 0 ? `<br>하루 <b>${won(left / daysLeft)}</b>씩 쓸 수 있어요` : ''}</div></div>`;
+    $('thermoM').innerHTML = `<span style="color:${color};font-weight:800">${deg}°</span> · ${T_WORD[lv]} · 예산 ${wonShort(BUDGET)} 중 ` +
+      (left >= 0 ? `남은 돈 <b>${won(left)}</b>` : `<b style="color:var(--up)">${won(-left)} 초과</b>`) +
+      (daysLeft > 0 && left > 0 ? `<br>남은 ${daysLeft}일 동안 하루 <b>${won(left / daysLeft)}</b>씩 쓸 수 있어요` : '');
+  }
 
   /* ───────── utils / events ───────── */
   function pad(n) { return String(n).padStart(2, '0'); }
