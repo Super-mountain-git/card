@@ -335,6 +335,24 @@
   .scroll-list { max-height: 330px; overflow: auto; margin-right: -8px; padding-right: 8px; }
   #txCard .tx-list { max-height: 60vh; }
   @media (max-width: 900px) { .tile { min-height: 132px; } .scroll-list { max-height: none; } }
+
+  .mom-msg.tinted { background: color-mix(in oklab, var(--mc) var(--ma), var(--surface)); color: color-mix(in oklab, var(--mc) 72%, var(--text));
+    border: 1px solid color-mix(in oklab, var(--mc) 35%, transparent); }
+  .mom-msg.tinted small { color: color-mix(in oklab, var(--mc) 55%, var(--text)); opacity: 1; }
+  @media (prefers-color-scheme: dark) {
+    .mom-msg.tinted {
+      background:
+        radial-gradient(120% 140% at 0% 0%, color-mix(in oklab, var(--mcd) var(--mda), transparent) 0%, transparent 70%),
+        color-mix(in oklab, var(--mcd) calc(var(--mda) * 0.55), #16171c);
+      color: color-mix(in oklab, var(--mcd) 78%, #ffffff);
+      border: 1px solid color-mix(in oklab, var(--mcd) 30%, transparent);
+      box-shadow: inset 3px 0 0 var(--mcd);
+    }
+    .mom-msg.tinted small { color: color-mix(in oklab, var(--mcd) 45%, #c9ccd3); }
+    .mom-msg.tinted .mm-money b { color: #fff; }
+  }
+  .cat-emo { margin-right: 6px; }
+  .tx .ic.emo { font-size: 20px; }
   .footnote { margin-top: 18px; font-size: 12px; color: var(--text-3); text-align: center; }
 </style>
 </head>
@@ -463,6 +481,9 @@
   };
   const DOW = ['일', '월', '화', '수', '목', '금', '토'];
   const $ = id => document.getElementById(id);
+  const CAT_EMOJI = { '카페': '☕', '구독': '📚', '주유/차량': '⛽', '교통/주차': '🚗', '편의점': '🏪', '식비': '🍚', '배달': '🛵',
+    '쇼핑': '🛍️', '마트/생활': '🛒', '의료': '💊', '여행': '✈️', '여가': '🎮', '통신/공과금': '📱', '통신': '📱', '보험': '🛡️', '마트': '🛒', '교통': '🚗', '기타': '📦' };
+  const catEmoji = c => CAT_EMOJI[c] || '📦';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   /* ───────── data load ───────── */
@@ -588,7 +609,7 @@
     $('heroFoot').innerHTML = [
       D.isCur ? `<div class="chip">${D.m + 1}월 누적 <b>${won(D.total)}</b></div>` : '',
       `<div class="chip">${pm}월 전체 <b>${won(D.prevTotal)}</b></div>`,
-      top ? `<div class="chip">제일 많이 쓴 품목 <b>${esc(top.k)}</b> ${won(top.amt)}</div>` : '',
+      top ? `<div class="chip">제일 많이 쓴 품목 <b>${catEmoji(top.k)} ${esc(top.k)}</b> ${won(top.amt)}</div>` : '',
       D.total > 0 ? `<div class="chip">가장 많이 쓴 날 <b>${D.m + 1}/${D.maxDayIdx + 1}</b> ${won(D.daily[D.maxDayIdx])}</div>` : ''
     ].join('');
 
@@ -618,7 +639,7 @@
       $('tCntN').textContent = D.cancels ? `취소 ${D.cancels}건 포함 안 함` : (D.approvals ? `건당 평균 ${won(D.total / D.approvals)}` : ' ');
     }
     const tc = D.cats[0];
-    $('tTop').textContent = tc ? tc.k : '–';
+    $('tTop').textContent = tc ? `${catEmoji(tc.k)} ${tc.k}` : '–';
     $('tTopN').textContent = tc ? `${won(tc.amt)} · ${tc.cnt}건` : ' ';
 
     // daily chart
@@ -631,7 +652,7 @@
       const pv = D.pCat.get(c.k) || 0;
       const dd = c.amt - pv;
       const dTxt = pv ? `<span class="delta ${dd > 0 ? 'up' : 'down'}">${dd > 0 ? '▲' : '▼'}${short(Math.abs(dd))}</span>` : '<span class="muted">신규</span>';
-      return `<li><div class="name">${esc(c.k)}</div><div class="amt">${won(c.amt)}</div>
+      return `<li><div class="name"><span class="cat-emo">${catEmoji(c.k)}</span>${esc(c.k)}</div><div class="amt">${won(c.amt)}</div>
         <div class="meta">${c.cnt}건 · 지난달 대비 ${dTxt}</div><div class="pct">${(c.amt / catTotal * 100).toFixed(1)}%</div>
         <div class="bar"><div style="width:${(c.amt / D.cats[0].amt * 100).toFixed(1)}%"></div></div></li>`;
     }).join('') : '<div class="empty">아직 결제 내역이 없어요</div>';
@@ -669,7 +690,7 @@
       }
       const cancel = r.amount < 0;
       html += `<div class="tx${cancel ? ' cancel' : ''}">
-        <div class="ic">${esc((r.cat || '기타').slice(0, 2))}</div>
+        <div class="ic emo" title="${esc(r.cat || '기타')}">${catEmoji(r.cat)}</div>
         <div class="m"><div class="n">${esc(r.merchant)}</div>
           <div class="s">${pad(r.t.getHours())}:${pad(r.t.getMinutes())} · ${esc(r.cat)} · ${esc(r.card)}${r.inst && r.inst !== '일시불' ? ' · ' + esc(r.inst) : ''}</div></div>
         <div><div class="a">${cancel ? '' : '-'}${won(Math.abs(r.amount))}</div>${cancel ? '<div class="tag">결제 취소</div>' : ''}</div>
@@ -1163,7 +1184,10 @@
     $('momCard').hidden = false;
     if (!st) { box.className = 'mom-msg flat'; box.innerHTML = '지난달 데이터가 없어서 비교할 수 없어요.'; return; }
     const flat = st.step === 0, p = Math.abs(st.pct).toFixed(1);
-    box.className = 'mom-msg ' + (flat ? 'flat' : st.save ? 'good' : 'bad');
+    box.className = 'mom-msg tinted';
+    const mc = momColor(st.pct);
+    box.style.setProperty('--mc', mc.c); box.style.setProperty('--ma', mc.a);
+    box.style.setProperty('--mcd', mc.d); box.style.setProperty('--mda', mc.da);
     const head = flat ? `${st.basisName}보다 ${p}% ${st.save ? '덜' : '더'} 썼어요.`
       : st.save ? `${st.basisName}보다 ${p}% 아끼셨네요!` : `${st.basisName}보다 ${p}% 더 썼어요!`;
     const money = `${st.save ? '아낀 금액' : '더 쓴 금액'} <b>${won(st.abs)}</b>`;
@@ -1248,7 +1272,7 @@
       const dt = new Date(D.y, D.m, CAL_SEL);
       const list = D.cur.filter(r => r.t.getDate() === CAL_SEL).sort((a, b) => a.t - b.t);
       h += `<div class="cal-detail"><div class="t"><span>${D.m + 1}월 ${CAL_SEL}일 ${DOW[dt.getDay()]}요일</span><span>${won(D.daily[CAL_SEL - 1])}</span></div>`;
-      h += list.length ? list.map(r => `<div class="tx${r.amount < 0 ? ' cancel' : ''}"><div class="ic">${esc((r.cat || '기타').slice(0, 2))}</div>
+      h += list.length ? list.map(r => `<div class="tx${r.amount < 0 ? ' cancel' : ''}"><div class="ic emo" title="${esc(r.cat || '기타')}">${catEmoji(r.cat)}</div>
         <div class="m"><div class="n">${esc(r.merchant)}</div><div class="s">${pad(r.t.getHours())}:${pad(r.t.getMinutes())} · ${esc(r.cat)}</div></div>
         <div class="a">${r.amount < 0 ? '' : '-'}${won(Math.abs(r.amount))}</div></div>`).join('') : '<div class="empty">이날은 쓴 돈이 없어요 🙌</div>';
       h += '</div>';
@@ -1269,7 +1293,7 @@
       D.cur.filter(r => r.cat === c.k).forEach(r => mers.set(r.merchant, (mers.get(r.merchant) || 0) + r.amount));
       const tm = [...mers.entries()].sort((a, b) => b[1] - a[1])[0];
       const dTxt = pv ? `<span class="delta ${dd > 0 ? 'up' : 'down'}">${dd > 0 ? '▲' : '▼'} ${won(Math.abs(dd))}</span>` : '<span class="muted">새로 생김</span>';
-      return `<li><div class="name"><span class="no">${i + 1}</span>${esc(c.k)}</div><div class="amt">${won(c.amt)}</div>
+      return `<li><div class="name"><span class="no">${i + 1}</span><span class="cat-emo">${catEmoji(c.k)}</span>${esc(c.k)}</div><div class="amt">${won(c.amt)}</div>
         <div class="meta">${c.cnt}건 · 지난달 대비 ${dTxt}${tm ? `<div class="top-sub">주로 ${esc(tm[0])} ${won(tm[1])}</div>` : ''}</div><div class="pct">${(c.amt / total * 100).toFixed(1)}%</div>
         <div class="bar"><div style="width:${(c.amt / top[0].amt * 100).toFixed(1)}%"></div></div></li>`;
     }).join('') + '</ul>';
@@ -1384,6 +1408,25 @@
     });
     rows.forEach(r => { const c = canon.get(r.merchant); if (c) r.merchant = c; });
   }
+
+
+  /* 지난달 대비 문구 색: 2% 단위
+     아낌 → 파랑(많이 아낄수록 진하게) / 0% 근처 → 연한 노랑 / 더 씀 → 노랑 → 15%부터 빨강(많이 쓸수록 진하게) */
+  function momColor(pct) {
+    const s = Math.floor(Math.abs(pct) / 2) * 2;
+    // c/a: 라이트 모드, d/da: 다크 모드 (어두운 배경에서 맑게 보이도록 따로 뽑은 색)
+    if (s === 0) return { c: 'hsl(46, 92%, 48%)', a: '16%', d: 'hsl(46, 100%, 64%)', da: '13%' };
+    if (pct < 0) { const t = Math.min(1, s / 40);
+      return { c: `hsl(214, 88%, ${Math.round(62 - 22 * t)}%)`, a: `${Math.round(12 + 26 * t)}%`,
+               d: `hsl(${Math.round(208 + 8 * t)}, 100%, ${Math.round(70 - 10 * t)}%)`, da: `${Math.round(12 + 18 * t)}%` }; }
+    if (pct < 15) { const t = Math.min(1, s / 14);
+      return { c: `hsl(${Math.round(46 - 8 * t)}, 95%, ${Math.round(50 - 6 * t)}%)`, a: `${Math.round(16 + 18 * t)}%`,
+               d: `hsl(${Math.round(48 - 10 * t)}, 100%, ${Math.round(64 - 4 * t)}%)`, da: `${Math.round(13 + 12 * t)}%` }; }
+    const t = Math.min(1, (Math.max(s, 14) - 14) / 26);
+    return { c: `hsl(${Math.round(4 - 4 * t)}, 82%, ${Math.round(56 - 18 * t)}%)`, a: `${Math.round(14 + 26 * t)}%`,
+             d: `hsl(${Math.round(358 - 6 * t)}, 100%, ${Math.round(70 - 8 * t)}%)`, da: `${Math.round(14 + 18 * t)}%` };
+  }
+
 
   /* ───────── utils / events ───────── */
   function pad(n) { return String(n).padStart(2, '0'); }
