@@ -303,6 +303,25 @@
   .thermo .deg small { font-size: 14px; font-weight: 700; margin-left: 2px; }
   .cnt-sep { color: var(--text-3); font-weight: 500; margin: 0 2px; }
   @media (prefers-reduced-motion: reduce) { .river-svg .w1, .river-svg .w2 { animation: none; } }
+
+  .rb-svg .w1 { animation: wave240 4s linear infinite; }
+  .rb-svg .w2 { animation: wave180 6s linear infinite; opacity: .5; }
+  @keyframes wave240 { from { transform: translateX(0); } to { transform: translateX(-240px); } }
+  @keyframes wave180 { from { transform: translateX(-180px); } to { transform: translateX(0); } }
+  .river-big { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; align-items: center; }
+  .rb-tank { position: relative; }
+  .rb-svg { width: 100%; height: 240px; }
+  .rb-pct { position: absolute; left: 0; right: 0; text-align: center; transform: translateY(-50%); font-size: 40px; font-weight: 800; letter-spacing: -1px;
+    text-shadow: 0 1px 6px rgba(0,0,0,.18); pointer-events: none; font-variant-numeric: tabular-nums; }
+  .rb-mark { position: absolute; left: 14px; transform: translateY(-120%); font-size: 12px; font-weight: 800; pointer-events: none;
+    background: color-mix(in srgb, var(--surface) 70%, transparent); padding: 1px 6px; border-radius: 6px; }
+  .rb-word { font-size: 15px; font-weight: 800; margin-bottom: 14px; line-height: 1.4; }
+  .rb-row { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--text-3); padding: 7px 0; border-top: 1px solid var(--line); }
+  .rb-row b { color: var(--text); font-variant-numeric: tabular-nums; }
+  @media (max-width: 600px) {
+    .river-big { grid-template-columns: 1fr; gap: 14px; }
+    .rb-svg { height: 200px; }
+  }
   .footnote { margin-top: 18px; font-size: 12px; color: var(--text-3); text-align: center; }
 </style>
 </head>
@@ -341,7 +360,7 @@
         <div class="hero-num" id="heroNum"><span class="skeleton">000,000</span><small>원</small></div>
         <div class="delta-line" id="heroDelta">&nbsp;</div>
       </div>
-      <div class="thermo" id="thermo" aria-label="한 달 예산 수위"></div>
+      <div class="thermo" id="thermo" aria-label="한 달 예산 온도계"></div>
       <div class="thermo-m" id="thermoM"></div>
       <div class="hero-foot" id="heroFoot"></div>
     </section>
@@ -360,11 +379,9 @@
     <!-- daily -->
     <section class="card">
       <div class="card-head">
-        <div><h2>매일 얼마 썼을까</h2><p class="sub" id="dailySub">일별 사용 금액</p></div>
-        <button class="link-btn" id="dailyToggle">표로 보기</button>
+        <div><h2>이번 달 지출 수위</h2><p class="sub" id="dailySub">한 달 한도 기준</p></div>
       </div>
-      <div class="chart" id="dailyChart"></div>
-      <div class="tv-wrap" id="dailyTable" hidden></div>
+      <div class="river-big" id="riverBig"></div>
     </section>
 
     <!-- cumulative -->
@@ -453,6 +470,7 @@
       S.loading = false; $('refresh').classList.remove('spin');
       S.rows = (d.rows || []).map(r => ({ t: new Date(r[0]), card: r[1], type: r[2], merchant: r[3], amount: Number(r[4]) || 0, inst: r[5], cat: r[6] || '기타' }));
       S.mileage = d.mileage || S.mileage || null;
+      mergeTruncatedNames(S.rows);
       S.updated = new Date();
       $('err').innerHTML = '';
       $('dot').classList.remove('off');
@@ -549,7 +567,7 @@
       $('heroLabel').textContent = `${D.m + 1}월에 쓴 돈`;
       $('heroNum').innerHTML = `${fmt(D.total)}<small>원</small>`;
     }
-    renderRiver(D);
+    renderThermo(D);
     const diffSame = D.total - D.prevSame;
     const basis = D.isCur ? `지난달 같은 기간(1~${D.elapsed}일)보다` : `지난달보다`;
     const base = D.isCur ? D.prevSame : D.prevTotal;
@@ -601,11 +619,8 @@
     $('tTopN').textContent = tc ? `${won(tc.amt)} · ${tc.cnt}건` : ' ';
 
     // daily chart
-    $('dailySub').textContent = D.isCur ? `오늘까지 ${D.elapsed}일 · 막대에 손가락이나 마우스를 올려 보세요` : `${D.days}일 · 막대에 손가락이나 마우스를 올려 보세요`;
-    barChart($('dailyChart'), D);
-    dailyTable(D);
-    $('dailyChart').hidden = S.showTable; $('dailyTable').hidden = !S.showTable;
-    $('dailyToggle').textContent = S.showTable ? '차트로 보기' : '표로 보기';
+    $('dailySub').textContent = `한 달 한도 ${wonShort(BUDGET)} 기준 · ${D.isCur ? `오늘까지 ${D.elapsed}일` : `${D.m + 1}월 전체`}`;
+    renderRiverBig(D);
 
     // categories
     const catTotal = D.cats.reduce((s, c) => s + c.amt, 0);
@@ -1315,29 +1330,54 @@
     if (p >= 20) return { ic: '💧', word: '잔잔하게 흐르고 있어요', short: '잔잔' };
     return { ic: '🏞️', word: '아직 여유로워요', short: '여유' };
   }
-  function renderRiver(D) {
+  function renderRiverBig(D) {
+    const el = $('riverBig');
     const spent = Math.max(0, D.total), p = spent / BUDGET * 100, t = Math.min(p, 100) / 100;
     const col = riverColor(t), lv = riverLevel(p);
     const left = BUDGET - spent, daysLeft = D.isCur ? D.days - D.elapsed + 1 : 0;
-    const W = 96, H = 150, y0 = 6, inner = H - y0 - 4, waterY = y0 + inner * (1 - t) - (t > 0 ? 0 : 0);
-    const wave = (amp, off) => { let d = `M0 ${waterY}`; for (let x = 0; x <= 360; x += 30) d += ` Q${x + 15} ${waterY + (((x / 30) + off) % 2 ? amp : -amp)} ${x + 30} ${waterY}`; return d + ` V${H} H0 Z`; };
-    const mark = (pct, label, c) => { const y = y0 + inner * (1 - pct / 100); return `<line x1="4" x2="${W - 4}" y1="${y}" y2="${y}" stroke="${c}" stroke-dasharray="3 3" stroke-width="1" opacity=".8"/><text x="${W - 6}" y="${y - 3}" text-anchor="end" font-size="9" font-weight="700" fill="${c}">${label}</text>`; };
-    const svg = `<svg class="river-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="한 달 예산 수위 ${Math.round(p)}%">
-      <defs><clipPath id="rclip"><rect x="2" y="${y0}" width="${W - 4}" height="${inner}" rx="16"/></clipPath>
-        <linearGradient id="rg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".95"/><stop offset="1" stop-color="${riverColor(Math.max(0, t - .25))}" stop-opacity=".95"/></linearGradient></defs>
-      <rect x="2" y="${y0}" width="${W - 4}" height="${inner}" rx="16" fill="var(--surface-2)" stroke="var(--line)"/>
-      <g clip-path="url(#rclip)">${t > 0 ? `<path class="w2" d="${wave(4, 1)}" fill="${col}"/><path class="w1" d="${wave(3, 0)}" fill="url(#rg)"/>` : ''}</g>
-      <g clip-path="url(#rclip)">${mark(90, '위험', '#ef4444')}${mark(50, '주의', '#f59e0b')}</g>
-      <text x="${W / 2}" y="${Math.min(H - 14, Math.max(y0 + 28, waterY + (t > 0.15 ? 24 : -8)))}" text-anchor="middle" font-size="20" font-weight="800"
-        fill="${t > 0.15 ? '#fff' : col}" style="paint-order:stroke" stroke="${t > 0.15 ? 'rgba(0,0,0,.15)' : 'none'}" stroke-width="2">${Math.round(p)}%</text></svg>`;
-    $('thermo').innerHTML = `${svg}<div class="info">
-      <div class="lvl-badge" style="color:${col};background:color-mix(in srgb, ${col} 14%, transparent)"><span class="ic">${lv.ic}</span>${lv.short}</div>
-      <div style="font-weight:700;font-size:14px;color:${col};margin-bottom:6px">${lv.word}</div>
-      <div class="cap">한 달 한도 <b>${wonShort(BUDGET)}</b> 중 <b>${won(spent)}</b><br>${left >= 0 ? `남은 돈 <b>${won(left)}</b>` : `<b style="color:var(--up)">${won(-left)} 초과</b>`}
-      ${daysLeft > 0 && left > 0 ? `<br>하루 <b>${won(left / daysLeft)}</b>씩 쓸 수 있어요` : ''}</div></div>`;
-    $('thermoM').innerHTML = `<div class="lvl-badge" style="color:${col};background:color-mix(in srgb, ${col} 14%, transparent)"><span class="ic">${lv.ic}</span>${lv.word}</div><br>` +
-      `한 달 한도 ${wonShort(BUDGET)} 중 <b>${won(spent)}</b> · ` + (left >= 0 ? `남은 돈 <b>${won(left)}</b>` : `<b style="color:var(--up)">${won(-left)} 초과</b>`) +
-      (daysLeft > 0 && left > 0 ? `<br>남은 ${daysLeft}일 동안 하루 <b>${won(left / daysLeft)}</b>씩 쓸 수 있어요` : '');
+    const W = 600, H = 240, pad = 4, inner = H - pad * 2, waterY = pad + inner * (1 - t);
+    const wave = (amp, len, off) => { let d = `M0 ${waterY}`; for (let x = 0, i = off; x <= W * 2; x += len, i++) d += ` Q${x + len / 2} ${waterY + (i % 2 ? amp : -amp)} ${x + len} ${waterY}`; return d + ` V${H} H0 Z`; };
+    const mark = (pct, label, c) => { const y = pad + inner * (1 - pct / 100);
+      return `<line x1="${pad}" x2="${W - pad}" y1="${y}" y2="${y}" stroke="${c}" stroke-dasharray="6 5" stroke-width="1.5" opacity=".9" vector-effect="non-scaling-stroke"/>`; };
+    const tag = (pct, label, c) => `<div class="rb-mark" style="top:${((pad + inner * (1 - pct / 100)) / H * 100).toFixed(1)}%;color:${c}">${label} ${pct}% · ${wonShort(BUDGET * pct / 100)}</div>`;
+    const labelY = Math.min(H - 22, Math.max(pad + 50, t > 0.22 ? waterY + 54 : waterY - 16));
+    const onWater = t > 0.22;
+    el.innerHTML = `<div class="rb-tank"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="river-svg rb-svg" role="img" aria-label="이번 달 지출 수위 ${Math.floor(p)}%">
+        <defs><clipPath id="rbclip"><rect x="${pad}" y="${pad}" width="${W - pad * 2}" height="${inner}" rx="22"/></clipPath>
+          <linearGradient id="rbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}"/><stop offset="1" stop-color="${riverColor(Math.max(0, t - .3))}"/></linearGradient></defs>
+        <rect x="${pad}" y="${pad}" width="${W - pad * 2}" height="${inner}" rx="22" fill="var(--surface-2)" stroke="var(--line)"/>
+        <g clip-path="url(#rbclip)">${t > 0 ? `<path class="w2" d="${wave(7, 90, 1)}" fill="${col}"/><path class="w1" d="${wave(5, 120, 0)}" fill="url(#rbg)"/>` : ''}
+          ${mark(90, '위험', '#ef4444')}${mark(50, '주의', '#f59e0b')}</g></svg>
+        ${tag(90, '위험', '#ef4444')}${tag(50, '주의', '#d97706')}
+        <div class="rb-pct" style="top:${(labelY / H * 100).toFixed(1)}%;color:${onWater ? '#fff' : col}">${Math.floor(p)}%</div></div>
+      <div class="rb-info">
+        <div class="lvl-badge" style="color:${col};background:color-mix(in srgb, ${col} 14%, transparent)"><span class="ic">${lv.ic}</span>${lv.short}</div>
+        <div class="rb-word" style="color:${col}">${lv.word}</div>
+        <div class="rb-row"><span>쓴 돈</span><b>${won(spent)}</b></div>
+        <div class="rb-row"><span>한 달 한도</span><b>${won(BUDGET)}</b></div>
+        <div class="rb-row"><span>${left >= 0 ? '남은 돈' : '초과'}</span><b style="color:${left >= 0 ? 'var(--text)' : 'var(--up)'}">${won(Math.abs(left))}</b></div>
+        ${daysLeft > 0 && left > 0 ? `<div class="rb-row"><span>하루 쓸 수 있는 돈</span><b>${won(left / daysLeft)}</b></div>` : ''}
+      </div>`;
+  }
+
+
+
+  /* ───────── 문자에서 뒷글자가 잘린 가게 이름 합치기 ─────────
+     예) '동원안전시스' + '동원안전시스템(주)' → 하나로, '스타벅스코리' + '스타벅스코리아' → 하나로 */
+  function normName(n) {
+    return String(n || '').replace(/\(주\)|㈜|주식회사|유한회사|\(유\)|\s|[()·.,\-_]/g, '').toUpperCase();
+  }
+  function mergeTruncatedNames(rows) {
+    const names = [...new Set(rows.map(r => r.merchant))];
+    const info = names.map(n => ({ n, k: normName(n) })).sort((a, b) => b.k.length - a.k.length);
+    const canon = new Map();
+    info.forEach((a, i) => {
+      if (a.k.length < 3) { canon.set(a.n, a.n); return; }
+      // 나보다 긴 이름 중 내 이름으로 시작하는 게 있으면 그 이름으로 통일
+      const longer = info.slice(0, i).find(b => b.k.length > a.k.length && b.k.startsWith(a.k));
+      canon.set(a.n, longer ? (canon.get(longer.n) || longer.n) : a.n);
+    });
+    rows.forEach(r => { const c = canon.get(r.merchant); if (c) r.merchant = c; });
   }
 
   /* ───────── utils / events ───────── */
@@ -1346,7 +1386,6 @@
   $('prevM').onclick = () => { CAL_SEL = null; const d = new Date(S.ym.y, S.ym.m - 1, 1); S.ym = { y: d.getFullYear(), m: d.getMonth() }; render(); };
   $('nextM').onclick = () => { CAL_SEL = null; const d = new Date(S.ym.y, S.ym.m + 1, 1); S.ym = { y: d.getFullYear(), m: d.getMonth() }; render(); };
   $('refresh').onclick = load;
-  $('dailyToggle').onclick = () => { S.showTable = !S.showTable; render(); };
   $('q').addEventListener('input', () => renderTx());
   let rT; window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(render, 150); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
