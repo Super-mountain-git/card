@@ -89,7 +89,8 @@
   .month-nav .label { font-size: 17px; font-weight: 700; min-width: 108px; text-align: center; }
 
   /* grid */
-  .grid { display: grid; gap: 12px; grid-template-columns: repeat(12, 1fr); }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(12, 1fr); grid-auto-flow: row dense; }
+  .tile-panel { grid-column: 1 / -1 !important; }
   .card { background: var(--surface); border-radius: 20px; padding: 22px 22px; box-shadow: var(--shadow); min-width: 0; }
   .span-12 { grid-column: span 12; } .span-8 { grid-column: span 8; } .span-4 { grid-column: span 4; }
   .span-6 { grid-column: span 6; } .span-3 { grid-column: span 3; }
@@ -284,12 +285,24 @@
     .hero { column-gap: 8px; }
     .thermo { flex-direction: column; gap: 4px; align-items: center; padding: 0; }
     .thermo .face { font-size: 34px; }
+    .river-svg { width: 72px; height: 112px; }
     .thermo .info { display: none; }
     .thermo-m { display: block !important; grid-column: 1 / -1; }
     .hero-num { font-size: 32px; }
   }
   .thermo-m { display: none; margin-top: 12px; font-size: 13px; color: var(--text-2); line-height: 1.5; }
   .thermo-m b { font-variant-numeric: tabular-nums; }
+
+  /* river level gauge */
+  .river-svg { display: block; flex-shrink: 0; filter: drop-shadow(0 2px 6px rgba(0,0,0,.12)); }
+  .river-svg .w1 { animation: wave 3.2s linear infinite; }
+  .river-svg .w2 { animation: wave 5s linear infinite reverse; opacity: .55; }
+  @keyframes wave { from { transform: translateX(0); } to { transform: translateX(-120px); } }
+  .lvl-badge { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; font-size: 15px; padding: 6px 10px; border-radius: 10px; margin-bottom: 8px; }
+  .lvl-badge .ic { font-size: 18px; }
+  .thermo .deg small { font-size: 14px; font-weight: 700; margin-left: 2px; }
+  .cnt-sep { color: var(--text-3); font-weight: 500; margin: 0 2px; }
+  @media (prefers-reduced-motion: reduce) { .river-svg .w1, .river-svg .w2 { animation: none; } }
   .footnote { margin-top: 18px; font-size: 12px; color: var(--text-3); text-align: center; }
 </style>
 </head>
@@ -328,7 +341,7 @@
         <div class="hero-num" id="heroNum"><span class="skeleton">000,000</span><small>원</small></div>
         <div class="delta-line" id="heroDelta">&nbsp;</div>
       </div>
-      <div class="thermo" id="thermo" aria-label="한 달 예산 온도계"></div>
+      <div class="thermo" id="thermo" aria-label="한 달 예산 수위"></div>
       <div class="thermo-m" id="thermoM"></div>
       <div class="hero-foot" id="heroFoot"></div>
     </section>
@@ -336,7 +349,7 @@
     <!-- tiles -->
     <section class="card tile span-3 tap" id="momTile" role="button" tabindex="0"><div class="t-label"><span id="tMoML">지난달 전체 대비</span><span class="tap-hint">›</span></div><div class="t-value" id="tMoM">–</div><div class="t-note two-line" id="tMoMn">&nbsp;</div></section>
     <section class="card tile span-3 tap" id="avgTile" role="button" tabindex="0"><div class="t-label"><span>하루 평균</span><span class="tap-hint">›</span></div><div class="t-value" id="tAvg">–</div><div class="t-note" id="tAvgN">&nbsp;</div></section>
-    <section class="card tile span-3"><div class="t-label">결제 건수</div><div class="t-value" id="tCnt">–</div><div class="t-note" id="tCntN">&nbsp;</div></section>
+    <section class="card tile span-3"><div class="t-label" id="tCntL">결제 건수</div><div class="t-value" id="tCnt">–</div><div class="t-note" id="tCntN">&nbsp;</div></section>
     <section class="card tile span-3 tap" id="topTile" role="button" tabindex="0"><div class="t-label"><span>가장 많이 쓴 품목</span><span class="tap-hint">›</span></div><div class="t-value" id="tTop">–</div><div class="t-note" id="tTopN">&nbsp;</div></section>
     <section class="card span-12 mom-card" id="momCard"><div class="mom-msg" id="momMsg"></div></section>
     <section class="card span-12" id="momDetail" hidden></section>
@@ -527,9 +540,16 @@
     $('updated').textContent = S.updated ? `Updated ${pad(S.updated.getHours())}:${pad(S.updated.getMinutes())}:${pad(S.updated.getSeconds())}` : '';
 
     // hero
-    $('heroLabel').textContent = `${D.m + 1}월에 쓴 돈` + (D.isCur ? ` (1일~${D.elapsed}일)` : '');
-    $('heroNum').innerHTML = `${fmt(D.total)}<small>원</small>`;
-    renderThermo(D);
+    const todayRows = D.isCur ? D.cur.filter(r => r.t.getDate() === now.getDate()) : [];
+    const todaySum = todayRows.reduce((a, r) => a + r.amount, 0);
+    if (D.isCur) {
+      $('heroLabel').textContent = `오늘 쓴 돈 (${D.m + 1}월 ${now.getDate()}일 ${DOW[now.getDay()]}요일)`;
+      $('heroNum').innerHTML = `${fmt(todaySum)}<small>원</small>`;
+    } else {
+      $('heroLabel').textContent = `${D.m + 1}월에 쓴 돈`;
+      $('heroNum').innerHTML = `${fmt(D.total)}<small>원</small>`;
+    }
+    renderRiver(D);
     const diffSame = D.total - D.prevSame;
     const basis = D.isCur ? `지난달 같은 기간(1~${D.elapsed}일)보다` : `지난달보다`;
     const base = D.isCur ? D.prevSame : D.prevTotal;
@@ -545,6 +565,7 @@
     }
     const top = D.cats[0];
     $('heroFoot').innerHTML = [
+      D.isCur ? `<div class="chip">${D.m + 1}월 누적 <b>${won(D.total)}</b></div>` : '',
       `<div class="chip">${pm}월 전체 <b>${won(D.prevTotal)}</b></div>`,
       top ? `<div class="chip">제일 많이 쓴 품목 <b>${esc(top.k)}</b> ${won(top.amt)}</div>` : '',
       D.total > 0 ? `<div class="chip">가장 많이 쓴 날 <b>${D.m + 1}/${D.maxDayIdx + 1}</b> ${won(D.daily[D.maxDayIdx])}</div>` : ''
@@ -565,8 +586,16 @@
     const pAvg = D.pDays ? D.prevTotal / D.pDays : 0;
     $('tAvg').textContent = won(avg);
     $('tAvgN').textContent = pAvg ? `${pm}월 하루 평균 ${won(pAvg)}` : `${D.elapsed}일 기준`;
-    $('tCnt').textContent = `${D.approvals}건`;
-    $('tCntN').textContent = D.cancels ? `취소 ${D.cancels}건 포함 안 함` : (D.approvals ? `건당 평균 ${won(D.total / D.approvals)}` : ' ');
+    if (D.isCur) {
+      const tc = todayRows.filter(r => r.amount > 0).length;
+      $('tCntL').textContent = '결제 건수 · 오늘 / 이번 달';
+      $('tCnt').innerHTML = `${tc}건 <span class="cnt-sep">/</span> ${D.approvals}건`;
+      $('tCntN').textContent = D.approvals ? `건당 평균 ${won(D.total / D.approvals)}` + (D.cancels ? ` · 취소 ${D.cancels}건` : '') : ' ';
+    } else {
+      $('tCntL').textContent = `결제 건수 · ${D.m + 1}월`;
+      $('tCnt').textContent = `${D.approvals}건`;
+      $('tCntN').textContent = D.cancels ? `취소 ${D.cancels}건 포함 안 함` : (D.approvals ? `건당 평균 ${won(D.total / D.approvals)}` : ' ');
+    }
     const tc = D.cats[0];
     $('tTop').textContent = tc ? tc.k : '–';
     $('tTopN').textContent = tc ? `${won(tc.amt)} · ${tc.cnt}건` : ' ';
@@ -1164,6 +1193,11 @@
     $('avgTile').classList.toggle('open', PANEL === 'cal');
     $('topTile').classList.toggle('open', PANEL === 'top');
     renderMomMsg(D);
+    // 열린 창은 누른 칸 바로 밑으로 옮겨요
+    [['momDetail', 'momTile', 'mom'], ['calCard', 'avgTile', 'cal'], ['topCard', 'topTile', 'top']].forEach(([pid, tid, key]) => {
+      const p = $(pid); p.classList.add('tile-panel');
+      if (PANEL === key && p.previousElementSibling !== $(tid)) $(tid).after(p);
+    });
     $('momDetail').hidden = PANEL !== 'mom';
     if (PANEL === 'mom') renderMomDetail(D);
     $('calCard').hidden = PANEL !== 'cal';
@@ -1228,7 +1262,7 @@
 
 
   /* ───────── 한 달 예산 온도계 ───────── */
-  const BUDGET = 1000000;   // 한 달 예산(원) — 바꾸고 싶으면 이 숫자만 고치면 돼요
+  const BUDGET = 800000;    // 한 달 예산(원) — 바꾸고 싶으면 이 숫자만 고치면 돼요
   // 5도 단위: 0, 5, 10 … 100(이상)
   const T_FACE = ['🤩','😎','🥰','😆','😄','😁','😀','😃','😊','☺️','😇','😌','🙂','😶','😐','😕','😟','😥','😰','😱','🤯'];
   const T_COLOR = ['#9fd3ff','#8fcbff','#7fc2ff','#6fb8ff','#62aefc','#57a4fa','#4d9bf8','#4492f7','#3b8af6','#3584f6','#3182f6','#2f7cf0','#2f76e8',
@@ -1259,6 +1293,50 @@
       ${daysLeft > 0 && left > 0 ? `<br>하루 <b>${won(left / daysLeft)}</b>씩 쓸 수 있어요` : ''}</div></div>`;
     $('thermoM').innerHTML = `<span style="color:${color};font-weight:800">${deg}°</span> · ${T_WORD[lv]} · 예산 ${wonShort(BUDGET)} 중 ` +
       (left >= 0 ? `남은 돈 <b>${won(left)}</b>` : `<b style="color:var(--up)">${won(-left)} 초과</b>`) +
+      (daysLeft > 0 && left > 0 ? `<br>남은 ${daysLeft}일 동안 하루 <b>${won(left / daysLeft)}</b>씩 쓸 수 있어요` : '');
+  }
+
+
+  /* ───────── 강 수위 그래프 (한 달 예산) ───────── */
+  const R_STOPS = [[0, [74, 168, 255]], [0.35, [47, 178, 214]], [0.55, [56, 189, 150]], [0.68, [242, 201, 76]], [0.8, [245, 158, 11]], [0.9, [239, 83, 80]], [1, [208, 2, 27]]];
+  function riverColor(t) {
+    t = Math.max(0, Math.min(1, t));
+    for (let i = 1; i < R_STOPS.length; i++) {
+      const [t1, c1] = R_STOPS[i - 1], [t2, c2] = R_STOPS[i];
+      if (t <= t2) { const k = (t - t1) / (t2 - t1); return `rgb(${c1.map((v, j) => Math.round(v + (c2[j] - v) * k)).join(',')})`; }
+    }
+    return 'rgb(208,2,27)';
+  }
+  function riverLevel(p) {
+    if (p >= 100) return { ic: '🆘', word: '범람했어요! 한도를 넘었어요', short: '범람' };
+    if (p >= 90) return { ic: '🚨', word: '이제는 위험 수위에요!', short: '위험 수위' };
+    if (p >= 70) return { ic: '⚠️', word: '수위가 높아지고 있어요, 조심하세요!', short: '경계' };
+    if (p >= 45) return { ic: '🌊', word: '이제는 점차 수위 조절이 필요해요', short: '수위 조절' };
+    if (p >= 20) return { ic: '💧', word: '잔잔하게 흐르고 있어요', short: '잔잔' };
+    return { ic: '🏞️', word: '아직 여유로워요', short: '여유' };
+  }
+  function renderRiver(D) {
+    const spent = Math.max(0, D.total), p = spent / BUDGET * 100, t = Math.min(p, 100) / 100;
+    const col = riverColor(t), lv = riverLevel(p);
+    const left = BUDGET - spent, daysLeft = D.isCur ? D.days - D.elapsed + 1 : 0;
+    const W = 96, H = 150, y0 = 6, inner = H - y0 - 4, waterY = y0 + inner * (1 - t) - (t > 0 ? 0 : 0);
+    const wave = (amp, off) => { let d = `M0 ${waterY}`; for (let x = 0; x <= 360; x += 30) d += ` Q${x + 15} ${waterY + (((x / 30) + off) % 2 ? amp : -amp)} ${x + 30} ${waterY}`; return d + ` V${H} H0 Z`; };
+    const mark = (pct, label, c) => { const y = y0 + inner * (1 - pct / 100); return `<line x1="4" x2="${W - 4}" y1="${y}" y2="${y}" stroke="${c}" stroke-dasharray="3 3" stroke-width="1" opacity=".8"/><text x="${W - 6}" y="${y - 3}" text-anchor="end" font-size="9" font-weight="700" fill="${c}">${label}</text>`; };
+    const svg = `<svg class="river-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="한 달 예산 수위 ${Math.round(p)}%">
+      <defs><clipPath id="rclip"><rect x="2" y="${y0}" width="${W - 4}" height="${inner}" rx="16"/></clipPath>
+        <linearGradient id="rg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".95"/><stop offset="1" stop-color="${riverColor(Math.max(0, t - .25))}" stop-opacity=".95"/></linearGradient></defs>
+      <rect x="2" y="${y0}" width="${W - 4}" height="${inner}" rx="16" fill="var(--surface-2)" stroke="var(--line)"/>
+      <g clip-path="url(#rclip)">${t > 0 ? `<path class="w2" d="${wave(4, 1)}" fill="${col}"/><path class="w1" d="${wave(3, 0)}" fill="url(#rg)"/>` : ''}</g>
+      <g clip-path="url(#rclip)">${mark(90, '위험', '#ef4444')}${mark(50, '주의', '#f59e0b')}</g>
+      <text x="${W / 2}" y="${Math.min(H - 14, Math.max(y0 + 28, waterY + (t > 0.15 ? 24 : -8)))}" text-anchor="middle" font-size="20" font-weight="800"
+        fill="${t > 0.15 ? '#fff' : col}" style="paint-order:stroke" stroke="${t > 0.15 ? 'rgba(0,0,0,.15)' : 'none'}" stroke-width="2">${Math.round(p)}%</text></svg>`;
+    $('thermo').innerHTML = `${svg}<div class="info">
+      <div class="lvl-badge" style="color:${col};background:color-mix(in srgb, ${col} 14%, transparent)"><span class="ic">${lv.ic}</span>${lv.short}</div>
+      <div style="font-weight:700;font-size:14px;color:${col};margin-bottom:6px">${lv.word}</div>
+      <div class="cap">한 달 한도 <b>${wonShort(BUDGET)}</b> 중 <b>${won(spent)}</b><br>${left >= 0 ? `남은 돈 <b>${won(left)}</b>` : `<b style="color:var(--up)">${won(-left)} 초과</b>`}
+      ${daysLeft > 0 && left > 0 ? `<br>하루 <b>${won(left / daysLeft)}</b>씩 쓸 수 있어요` : ''}</div></div>`;
+    $('thermoM').innerHTML = `<div class="lvl-badge" style="color:${col};background:color-mix(in srgb, ${col} 14%, transparent)"><span class="ic">${lv.ic}</span>${lv.word}</div><br>` +
+      `한 달 한도 ${wonShort(BUDGET)} 중 <b>${won(spent)}</b> · ` + (left >= 0 ? `남은 돈 <b>${won(left)}</b>` : `<b style="color:var(--up)">${won(-left)} 초과</b>`) +
       (daysLeft > 0 && left > 0 ? `<br>남은 ${daysLeft}일 동안 하루 <b>${won(left / daysLeft)}</b>씩 쓸 수 있어요` : '');
   }
 
