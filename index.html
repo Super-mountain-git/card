@@ -322,6 +322,19 @@
     .river-big { grid-template-columns: 1fr; gap: 14px; }
     .rb-svg { height: 200px; }
   }
+
+  /* aligned layout */
+  .tile { display: flex; flex-direction: column; min-height: 150px; }
+  .tile .t-note { margin-top: auto; padding-top: 6px; }
+  .tile .t-value { margin-bottom: 2px; }
+  .eq { display: flex; flex-direction: column; }
+  .eq .river-big { flex: 1; }
+  .eq .chart { margin-top: 8px; }
+  .eq-col { display: flex; flex-direction: column; gap: 12px; }
+  .eq-col .grow { flex: 1; }
+  .scroll-list { max-height: 330px; overflow: auto; margin-right: -8px; padding-right: 8px; }
+  #txCard .tx-list { max-height: 60vh; }
+  @media (max-width: 900px) { .tile { min-height: 132px; } .scroll-list { max-height: none; } }
   .footnote { margin-top: 18px; font-size: 12px; color: var(--text-3); text-align: center; }
 </style>
 </head>
@@ -368,53 +381,49 @@
     <!-- tiles -->
     <section class="card tile span-3 tap" id="momTile" role="button" tabindex="0"><div class="t-label"><span id="tMoML">지난달 전체 대비</span><span class="tap-hint">›</span></div><div class="t-value" id="tMoM">–</div><div class="t-note two-line" id="tMoMn">&nbsp;</div></section>
     <section class="card tile span-3 tap" id="avgTile" role="button" tabindex="0"><div class="t-label"><span>하루 평균</span><span class="tap-hint">›</span></div><div class="t-value" id="tAvg">–</div><div class="t-note" id="tAvgN">&nbsp;</div></section>
-    <section class="card tile span-3"><div class="t-label" id="tCntL">결제 건수</div><div class="t-value" id="tCnt">–</div><div class="t-note" id="tCntN">&nbsp;</div></section>
+    <section class="card tile span-3 tap" id="cntTile" role="button" tabindex="0"><div class="t-label"><span id="tCntL">결제 건수</span><span class="tap-hint">›</span></div><div class="t-value" id="tCnt">–</div><div class="t-note" id="tCntN">&nbsp;</div></section>
     <section class="card tile span-3 tap" id="topTile" role="button" tabindex="0"><div class="t-label"><span>가장 많이 쓴 품목</span><span class="tap-hint">›</span></div><div class="t-value" id="tTop">–</div><div class="t-note" id="tTopN">&nbsp;</div></section>
     <section class="card span-12 mom-card" id="momCard"><div class="mom-msg" id="momMsg"></div></section>
     <section class="card span-12" id="momDetail" hidden></section>
     <section class="card span-12" id="calCard" hidden></section>
     <section class="card span-12" id="topCard" hidden></section>
+    <section class="card span-12" id="txCard" hidden>
+      <div class="card-head"><div><h2>🧾 어디서 얼마 썼을까</h2><p class="sub" id="txSub">결제 내역</p></div></div>
+      <input class="search" id="q" placeholder="🔍 가맹점·카테고리 검색" autocomplete="off">
+      <div class="tx-list" id="txList"></div>
+    </section>
 
-    <div class="col span-8">
-    <!-- daily -->
-    <section class="card">
+    <!-- row A: 지출 수위 | 품목별 -->
+    <section class="card span-8 eq">
       <div class="card-head">
         <div><h2>이번 달 지출 수위</h2><p class="sub" id="dailySub">한 달 한도 기준</p></div>
       </div>
       <div class="river-big" id="riverBig"></div>
     </section>
+    <section class="card span-4 eq">
+      <h2>품목별</h2><p class="sub">카테고리별 사용 금액</p>
+      <ul class="rank scroll-list" id="catList"></ul>
+    </section>
 
-    <!-- cumulative -->
-    <section class="card">
+    <!-- row B: 지난달과 비교 | TOP5 + 혜택 -->
+    <section class="card span-8 eq">
       <h2>지난달과 비교</h2><p class="sub">1일부터 쌓인 누적 금액</p>
       <div class="legend" id="cumLegend"></div>
       <div class="chart" id="cumChart"></div>
     </section>
-
-    </div>
-    <div class="col span-4">
-    <!-- categories -->
-    <section class="card">
-      <h2>품목별</h2><p class="sub">카테고리별 사용 금액</p>
-      <ul class="rank" id="catList"></ul>
-    </section>
-
-    <!-- merchants -->
-    <section class="card">
-      <h2>많이 쓴 곳 TOP 5</h2><p class="sub">가맹점별 합계</p>
-      <ul class="rank" id="merList"></ul>
-    </section>
-
-    <!-- card benefits -->
-    <section class="card">
-      <button class="bf-toggle" id="bfToggle" aria-expanded="false">💳 카드 혜택 이용처 <span class="chev">▾</span></button>
-      <div id="bfPanel" hidden>
-        <div class="bf-perf" id="bfPerf"></div>
-        <div class="bf-btns" id="bfBtns"></div>
-        <div class="bf-detail" id="bfDetail" hidden></div>
-      </div>
-    </section>
-
+    <div class="col span-4 eq-col">
+      <section class="card grow">
+        <h2>많이 쓴 곳 TOP 5</h2><p class="sub">가맹점별 합계</p>
+        <ul class="rank" id="merList"></ul>
+      </section>
+      <section class="card">
+        <button class="bf-toggle" id="bfToggle" aria-expanded="false">💳 카드 혜택 이용처 <span class="chev">▾</span></button>
+        <div id="bfPanel" hidden>
+          <div class="bf-perf" id="bfPerf"></div>
+          <div class="bf-btns" id="bfBtns"></div>
+          <div class="bf-detail" id="bfDetail" hidden></div>
+        </div>
+      </section>
     </div>
 
     <!-- mileage -->
@@ -428,12 +437,6 @@
       <div class="chart" id="mileBars"></div>
     </section>
 
-    <!-- transactions -->
-    <section class="card span-12">
-      <h2>어디서 얼마 썼을까</h2><p class="sub" id="txSub">결제 내역</p>
-      <input class="search" id="q" placeholder="가맹점·카테고리 검색" autocomplete="off">
-      <div class="tx-list" id="txList"></div>
-    </section>
   </div>
   <div class="footnote">1분마다 자동으로 새로고침돼요 · 취소 건은 금액에서 빠져요</div>
 </div>
@@ -782,7 +785,7 @@
   }
 
   function lineChart(el, D) {
-    const f = frame(el, 220);
+    const f = frame(el, window.innerWidth > 900 ? 370 : 220);
     const n = Math.max(D.days, D.pDays);
     const curPts = D.cum.slice(0, D.elapsed);
     const max = niceMax(Math.max(...curPts, ...D.pCum, 0));
@@ -1207,9 +1210,10 @@
     $('momTile').classList.toggle('open', PANEL === 'mom');
     $('avgTile').classList.toggle('open', PANEL === 'cal');
     $('topTile').classList.toggle('open', PANEL === 'top');
+    $('cntTile').classList.toggle('open', PANEL === 'tx');
     renderMomMsg(D);
     // 열린 창은 누른 칸 바로 밑으로 옮겨요
-    [['momDetail', 'momTile', 'mom'], ['calCard', 'avgTile', 'cal'], ['topCard', 'topTile', 'top']].forEach(([pid, tid, key]) => {
+    [['momDetail', 'momTile', 'mom'], ['calCard', 'avgTile', 'cal'], ['topCard', 'topTile', 'top'], ['txCard', 'cntTile', 'tx']].forEach(([pid, tid, key]) => {
       const p = $(pid); p.classList.add('tile-panel');
       if (PANEL === key && p.previousElementSibling !== $(tid)) $(tid).after(p);
     });
@@ -1217,6 +1221,7 @@
     if (PANEL === 'mom') renderMomDetail(D);
     $('calCard').hidden = PANEL !== 'cal';
     $('topCard').hidden = PANEL !== 'top';
+    $('txCard').hidden = PANEL !== 'tx';
     if (PANEL === 'cal') renderCalendar(D);
     if (PANEL === 'top') renderTop5(D);
   }
@@ -1270,7 +1275,7 @@
     }).join('') + '</ul>';
     $('topCard').innerHTML = h;
   }
-  [['momTile', 'mom'], ['avgTile', 'cal'], ['topTile', 'top']].forEach(([id, p]) => {
+  [['momTile', 'mom'], ['avgTile', 'cal'], ['topTile', 'top'], ['cntTile', 'tx']].forEach(([id, p]) => {
     $(id).addEventListener('click', () => setPanel(p));
     $(id).addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPanel(p); } });
   });
@@ -1313,7 +1318,7 @@
 
 
   /* ───────── 강 수위 그래프 (한 달 예산) ───────── */
-  const R_STOPS = [[0, [74, 168, 255]], [0.35, [47, 178, 214]], [0.55, [56, 189, 150]], [0.68, [242, 201, 76]], [0.8, [245, 158, 11]], [0.9, [239, 83, 80]], [1, [208, 2, 27]]];
+  const R_STOPS = [[0, [59, 130, 246]], [0.3, [96, 175, 255]], [0.6, [250, 204, 21]], [0.9, [239, 68, 68]], [1, [200, 16, 30]]];
   function riverColor(t) {
     t = Math.max(0, Math.min(1, t));
     for (let i = 1; i < R_STOPS.length; i++) {
@@ -1324,12 +1329,12 @@
   }
   function riverLevel(p) {
     if (p >= 100) return { ic: '🆘', word: '범람했어요! 한도를 넘었어요', short: '범람' };
-    if (p >= 90) return { ic: '🚨', word: '이제는 위험 수위에요!', short: '위험 수위' };
-    if (p >= 70) return { ic: '⚠️', word: '수위가 높아지고 있어요, 조심하세요!', short: '경계' };
-    if (p >= 45) return { ic: '🌊', word: '이제는 점차 수위 조절이 필요해요', short: '수위 조절' };
-    if (p >= 20) return { ic: '💧', word: '잔잔하게 흐르고 있어요', short: '잔잔' };
+    if (p >= 90) return { ic: '🚨', word: '이제는 위험 수위에요!', short: '위험' };
+    if (p >= 60) return { ic: '⚠️', word: '주의! 이제는 수위 조절이 필요해요', short: '주의' };
+    if (p >= 30) return { ic: '💧', word: '보통 수위예요. 지금 페이스를 지켜요', short: '보통' };
     return { ic: '🏞️', word: '아직 여유로워요', short: '여유' };
   }
+
   function renderRiverBig(D) {
     const el = $('riverBig');
     const spent = Math.max(0, D.total), p = spent / BUDGET * 100, t = Math.min(p, 100) / 100;
@@ -1340,15 +1345,15 @@
     const mark = (pct, label, c) => { const y = pad + inner * (1 - pct / 100);
       return `<line x1="${pad}" x2="${W - pad}" y1="${y}" y2="${y}" stroke="${c}" stroke-dasharray="6 5" stroke-width="1.5" opacity=".9" vector-effect="non-scaling-stroke"/>`; };
     const tag = (pct, label, c) => `<div class="rb-mark" style="top:${((pad + inner * (1 - pct / 100)) / H * 100).toFixed(1)}%;color:${c}">${label} ${pct}% · ${wonShort(BUDGET * pct / 100)}</div>`;
-    const labelY = Math.min(H - 22, Math.max(pad + 50, t > 0.22 ? waterY + 54 : waterY - 16));
+    const labelY = Math.min(H - 30, Math.max(pad + 40, t > 0.22 ? waterY + 54 : waterY - 38));
     const onWater = t > 0.22;
     el.innerHTML = `<div class="rb-tank"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="river-svg rb-svg" role="img" aria-label="이번 달 지출 수위 ${Math.floor(p)}%">
         <defs><clipPath id="rbclip"><rect x="${pad}" y="${pad}" width="${W - pad * 2}" height="${inner}" rx="22"/></clipPath>
           <linearGradient id="rbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}"/><stop offset="1" stop-color="${riverColor(Math.max(0, t - .3))}"/></linearGradient></defs>
         <rect x="${pad}" y="${pad}" width="${W - pad * 2}" height="${inner}" rx="22" fill="var(--surface-2)" stroke="var(--line)"/>
         <g clip-path="url(#rbclip)">${t > 0 ? `<path class="w2" d="${wave(7, 90, 1)}" fill="${col}"/><path class="w1" d="${wave(5, 120, 0)}" fill="url(#rbg)"/>` : ''}
-          ${mark(90, '위험', '#ef4444')}${mark(50, '주의', '#f59e0b')}</g></svg>
-        ${tag(90, '위험', '#ef4444')}${tag(50, '주의', '#d97706')}
+          ${mark(90, '위험', '#ef4444')}${mark(60, '주의', '#f59e0b')}${mark(30, '보통', '#3b82f6')}</g></svg>
+        ${tag(90, '위험', '#ef4444')}${tag(60, '주의', '#d97706')}${tag(30, '보통', '#2563eb')}
         <div class="rb-pct" style="top:${(labelY / H * 100).toFixed(1)}%;color:${onWater ? '#fff' : col}">${Math.floor(p)}%</div></div>
       <div class="rb-info">
         <div class="lvl-badge" style="color:${col};background:color-mix(in srgb, ${col} 14%, transparent)"><span class="ic">${lv.ic}</span>${lv.short}</div>
