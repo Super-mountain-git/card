@@ -66,7 +66,9 @@
   .brand-big { font-family: "SanTitle", "Palatino", Georgia, serif; font-weight: 700; font-size: 28px; letter-spacing: 7px;
     text-transform: uppercase; line-height: 1.05; filter: drop-shadow(0 1px 0 rgba(0,0,0,.35)); }
   .brand-line { height: 1px; width: 220px; max-width: 70vw; margin: 7px 0 5px; background: linear-gradient(90deg, transparent, var(--steel-line), transparent); }
-  .brand-small { font-size: 10.5px; letter-spacing: 4.2px; font-weight: 700; }
+  .brand-small { font-size: 10.5px; letter-spacing: 3.2px; font-weight: 700; white-space: nowrap; }
+  .brand-small .x { letter-spacing: 0; margin: 0 6px; opacity: .8; }
+  @media (max-width: 420px) { .brand-small { font-size: 8.5px; letter-spacing: 1.6px; } .top-right .live { font-size: 10px; } }
   .top { align-items: flex-start; }
   .top-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; padding-top: 2px; }
   .top-right .live { font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -378,6 +380,18 @@
   .tile.open .tap-hint.cal-hint { transform: none; }
   .tile.open .cal-hint { background: var(--accent-soft); padding: 3px 7px; border-radius: 7px; }
   @media (max-width: 600px) { .mb-row { grid-template-columns: 1fr auto; } .mb-row .tr { grid-column: 1 / -1; order: 3; } .mom-big .mb-amt { font-size: 26px; } }
+
+  /* card switch */
+  .nav-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 4px 0 14px; }
+  .nav-row .month-nav { margin: 0; }
+  .card-switch { display: inline-flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); }
+  .card-switch .cs { border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: 13px; font-weight: 700; letter-spacing: .3px;
+    padding: 8px 14px; border-radius: 10px; cursor: pointer; white-space: nowrap; transition: background .15s, color .15s; }
+  .card-switch .cs:hover { color: var(--text); }
+  .card-switch .cs.on { background: var(--text); color: var(--surface); }
+  .card-switch .cs-hd { letter-spacing: .8px; }
+  .card-switch[hidden] { display: none; }
+  @media (max-width: 600px) { .card-switch { width: 100%; } .card-switch .cs { flex: 1; padding: 9px 6px; font-size: 12.5px; } }
   .footnote { margin-top: 18px; font-size: 12px; color: var(--text-3); text-align: center; }
 </style>
 </head>
@@ -395,10 +409,17 @@
     </div>
   </div>
 
-  <div class="month-nav">
-    <button id="prevM" aria-label="이전 달">‹</button>
-    <div class="label" id="monthLabel">—</div>
-    <button id="nextM" aria-label="다음 달">›</button>
+  <div class="nav-row">
+    <div class="month-nav">
+      <button id="prevM" aria-label="이전 달">‹</button>
+      <div class="label" id="monthLabel">—</div>
+      <button id="nextM" aria-label="다음 달">›</button>
+    </div>
+    <div class="card-switch" id="cardSwitch" role="tablist" aria-label="카드 선택">
+      <button class="cs on" data-f="all" role="tab">통합</button>
+      <button class="cs" data-f="amex" role="tab">AMEX</button>
+      <button class="cs cs-hd" data-f="hyundai" role="tab">HYUNDAI CARD</button>
+    </div>
   </div>
 
   <div id="err"></div>
@@ -491,7 +512,24 @@
   /* ───────── state ───────── */
   const S = { rows: [], key: '', ym: null, updated: null, loading: false, showTable: false };
   const today = () => new Date();
-  const API = 'https://script.google.com/macros/s/AKfycbwEDcHTkveD7iAGO_2bV6ZWZpl10u577FEQFK09Y0dTq2bivBeKApcHPiQ1Ne0JBEII/exec';
+  /* ───────── 설정: 주소창 값 → 이 기기에 저장 → 기본값 순서로 읽어요 ─────────
+     친구용 주소 예) .../card/?api=친구웹앱주소&key=열쇠&name=JIN&card=MY CARD&budget=700000&perks=0 */
+  const QS = new URLSearchParams(location.search);
+  function cfg(name, def) {
+    const k = 'card-cfg-' + name, v = QS.get(name);
+    if (v !== null && v !== '') { try { localStorage.setItem(k, v); } catch (e) {} return v; }
+    try { const sv = localStorage.getItem(k); if (sv !== null && sv !== '') return sv; } catch (e) {}
+    return def;
+  }
+  const DEFAULT_API = 'https://script.google.com/macros/s/AKfycbwEDcHTkveD7iAGO_2bV6ZWZpl10u577FEQFK09Y0dTq2bivBeKApcHPiQ1Ne0JBEII/exec';
+  const API = cfg('api', DEFAULT_API);
+  const IS_OWNER = API === DEFAULT_API;
+  const CFG = {
+    name: cfg('name', IS_OWNER ? 'San' : 'My'),
+    card: cfg('card', IS_OWNER ? 'AMERICAN EXPRESS × HYUNDAI CARD' : 'CARD DIARY'),
+    budget: Number(cfg('budget', IS_OWNER ? 500000 : 1000000)) || 500000,
+    perks: cfg('perks', IS_OWNER ? '1' : '0') === '1',   // 삼성카드 마일리지·혜택 칸 보이기
+  };
   const DEMO = /[?&]demo=1/.test(location.search);
 
   /* ───────── format ───────── */
@@ -551,6 +589,10 @@
   function inRange(r, a, b) { return r.t >= a && r.t < b; }
   function sum(rs) { return rs.reduce((s, r) => s + r.amount, 0); }
 
+  /* ───────── 카드 선택 (통합 / AMEX=삼성 / 현대) ───────── */
+  const cardKey = r => /^삼성/.test(r.card) ? 'amex' : /^현대/.test(r.card) ? 'hyundai' : 'other';
+  const rowsF = () => S.filter === 'all' ? S.rows : S.rows.filter(r => cardKey(r) === S.filter);
+
   function compute() {
     const { y, m } = S.ym;
     const now = today();
@@ -561,8 +603,9 @@
     const isCur = now.getFullYear() === y && now.getMonth() === m;
     const elapsed = isCur ? now.getDate() : days;
 
-    const cur = S.rows.filter(r => inRange(r, a, b));
-    const prev = S.rows.filter(r => inRange(r, pa, pb));
+    const RS = rowsF();
+    const cur = RS.filter(r => inRange(r, a, b));
+    const prev = RS.filter(r => inRange(r, pa, pb));
     const total = sum(cur), prevTotal = sum(prev);
     const prevSame = sum(prev.filter(r => r.t.getDate() <= elapsed));
 
@@ -694,8 +737,9 @@
       <div class="meta">${g.cnt}회 결제</div><div class="pct">${(g.amt / D.total * 100).toFixed(1)}%</div></li>`).join('')
       : '<div class="empty">아직 결제 내역이 없어요</div>';
 
-    renderMileage(D);
-    renderBenefits();
+    const showPerks = CFG.perks && S.filter !== 'hyundai';
+    $('mileCard').hidden = !showPerks; $('bfToggle').closest('section').hidden = !showPerks;
+    if (showPerks) { renderMileage(D); renderBenefits(); }
     renderTx(D);
   }
 
@@ -893,6 +937,7 @@
     CAP: 1000
   };
   function mileOf(r) {
+    if (cardKey(r) === 'hyundai') return { b: 0, s: false };   // 현대카드는 마일리지 적립 없음
     const m = String(r.merchant || '');
     if (MILE.EXC.test(m) && !MILE.TAXI.test(m)) return { b: 0, s: false };
     const b = Math.sign(r.amount) * Math.round(Math.abs(r.amount) / 1000);
@@ -1090,7 +1135,7 @@
 
   function prevMonthSpend() {
     const n = today(), a = new Date(n.getFullYear(), n.getMonth() - 1, 1), b = new Date(n.getFullYear(), n.getMonth(), 1);
-    return { month: a.getMonth() + 1, amt: S.rows.filter(r => r.t >= a && r.t < b).reduce((s, r) => s + r.amount, 0) };
+    return { month: a.getMonth() + 1, amt: S.rows.filter(r => cardKey(r) === 'amex' && r.t >= a && r.t < b).reduce((s, r) => s + r.amount, 0) };
   }
 
   function renderBenefits() {
@@ -1347,7 +1392,7 @@
 
 
   /* ───────── 한 달 예산 온도계 ───────── */
-  const BUDGET = 500000;    // 한 달 예산(원) — 바꾸고 싶으면 이 숫자만 고치면 돼요
+  const BUDGET = CFG.budget;   // 한 달 예산(원) — 주소 끝 &budget=500000 처럼 바꿀 수 있어요 (산 기본값 50만원)
   // 5도 단위: 0, 5, 10 … 100(이상)
   const T_FACE = ['🤩','😎','🥰','😆','😄','😁','😀','😃','😊','☺️','😇','😌','🙂','😶','😐','😕','😟','😥','😰','😱','🤯'];
   const T_COLOR = ['#9fd3ff','#8fcbff','#7fc2ff','#6fb8ff','#62aefc','#57a4fa','#4d9bf8','#4492f7','#3b8af6','#3584f6','#3182f6','#2f7cf0','#2f76e8',
@@ -1524,6 +1569,21 @@
   };
   $('keyInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('keySave').click(); });
 
+  document.querySelector('.brand-big').textContent = CFG.name;
+  document.querySelector('.brand-small').innerHTML = esc(CFG.card).replace(/\s*[×xX]\s+/, '<span class="x">×</span>');
+  document.title = CFG.name + ' · ' + CFG.card;
+  if (!CFG.perks) {
+    $('mileCard').hidden = true;
+    $('bfToggle').closest('section').hidden = true;
+  }
+  S.filter = 'all';   // 항상 '통합'으로 시작
+  if (!CFG.perks) $('cardSwitch').hidden = true;   // 친구용 화면에서는 카드 선택 숨김
+  $('cardSwitch').addEventListener('click', e => {
+    const b = e.target.closest('[data-f]'); if (!b) return;
+    S.filter = b.dataset.f; CAL_SEL = null;
+    $('cardSwitch').querySelectorAll('.cs').forEach(x => x.classList.toggle('on', x === b));
+    render();
+  });
   const n0 = today(); S.ym = { y: n0.getFullYear(), m: n0.getMonth() };
   if (DEMO) { setTimeout(() => { S.loading = false; }, 0); S.key = 'demo'; }
   else S.key = readKey();
