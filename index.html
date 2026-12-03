@@ -416,7 +416,7 @@
       <button id="nextM" aria-label="다음 달">›</button>
     </div>
     <div class="card-switch" id="cardSwitch" role="tablist" aria-label="카드 선택">
-      <button class="cs on" data-f="all" role="tab">통합</button>
+      <button class="cs on" data-f="all" role="tab">TOTAL</button>
       <button class="cs" data-f="amex" role="tab">AMEX</button>
       <button class="cs cs-hd" data-f="hyundai" role="tab">HYUNDAI CARD</button>
     </div>
@@ -713,7 +713,7 @@
     $('tTopN').textContent = tc ? `${won(tc.amt)} · ${tc.cnt}건` : ' ';
 
     // daily chart
-    $('dailySub').textContent = `한 달 한도 ${wonShort(BUDGET)} 기준 · ${D.isCur ? `오늘까지 ${D.elapsed}일` : `${D.m + 1}월 전체`}`;
+    $('dailySub').textContent = `한 달 한도 ${wonShort(budgetNow())} 기준 · ${D.isCur ? `오늘까지 ${D.elapsed}일` : `${D.m + 1}월 전체`}`;
     renderRiverBig(D);
 
     // categories
@@ -1392,7 +1392,10 @@
 
 
   /* ───────── 한 달 예산 온도계 ───────── */
-  const BUDGET = CFG.budget;   // 한 달 예산(원) — 주소 끝 &budget=500000 처럼 바꿀 수 있어요 (산 기본값 50만원)
+  // 한 달 한도(원): 카드별로 따로, TOTAL은 둘을 더한 값
+  const CARD_BUDGET = { amex: 450000, hyundai: 150000 };
+  const budgetNow = () => !IS_OWNER || !CFG.perks ? CFG.budget
+    : S.filter === 'all' ? CARD_BUDGET.amex + CARD_BUDGET.hyundai : (CARD_BUDGET[S.filter] || CFG.budget);
   // 5도 단위: 0, 5, 10 … 100(이상)
   const T_FACE = ['🤩','😎','🥰','😆','😄','😁','😀','😃','😊','☺️','😇','😌','🙂','😶','😐','😕','😟','😥','😰','😱','🤯'];
   const T_COLOR = ['#9fd3ff','#8fcbff','#7fc2ff','#6fb8ff','#62aefc','#57a4fa','#4d9bf8','#4492f7','#3b8af6','#3584f6','#3182f6','#2f7cf0','#2f76e8',
@@ -1400,11 +1403,11 @@
   const T_WORD = ['아주 여유로워요','아주 여유로워요','여유로워요','여유로워요','여유로워요','좋아요','좋아요','좋아요','괜찮아요','괜찮아요','괜찮아요','괜찮아요','아직 괜찮아요',
                   '조금씩 차오르는 중','슬슬 신경 쓸 때','조심할 때예요','많이 썼어요','한도가 가까워요','거의 다 썼어요','한도 직전이에요','한도를 넘었어요'];
   function renderThermo(D) {
-    const spent = Math.max(0, D.total), pct = spent / BUDGET * 100;
+    const spent = Math.max(0, D.total), pct = spent / budgetNow() * 100;
     const lv = Math.min(20, Math.floor(pct / 5));          // 0~20 단계
     const deg = Math.round(Math.min(pct, 999));
     const color = T_COLOR[lv], face = T_FACE[lv];
-    const left = BUDGET - spent;
+    const left = budgetNow() - spent;
     const daysLeft = D.isCur ? D.days - D.elapsed + 1 : 0;
     // SVG 온도계
     const W = 38, H = 150, tubeX = 13, tubeW = 12, top = 8, bulbR = 13, bulbCy = H - bulbR - 2, tubeBottom = bulbCy - 4;
@@ -1419,9 +1422,9 @@
       ${ticks}</svg>`;
     $('thermo').innerHTML = `<div class="face">${face}</div>${svg}
       <div class="info"><div class="deg" style="color:${color}">${deg}°</div>
-      <div class="cap">${T_WORD[lv]}<br>예산 <b>${wonShort(BUDGET)}</b> 중<br>${left >= 0 ? `남은 돈 <b>${won(left)}</b>` : `<b style="color:var(--up)">${won(-left)} 초과</b>`}
+      <div class="cap">${T_WORD[lv]}<br>예산 <b>${wonShort(budgetNow())}</b> 중<br>${left >= 0 ? `남은 돈 <b>${won(left)}</b>` : `<b style="color:var(--up)">${won(-left)} 초과</b>`}
       ${daysLeft > 0 && left > 0 ? `<br>하루 <b>${won(left / daysLeft)}</b>씩 쓸 수 있어요` : ''}</div></div>`;
-    $('thermoM').innerHTML = `<span style="color:${color};font-weight:800">${deg}°</span> · ${T_WORD[lv]} · 예산 ${wonShort(BUDGET)} 중 ` +
+    $('thermoM').innerHTML = `<span style="color:${color};font-weight:800">${deg}°</span> · ${T_WORD[lv]} · 예산 ${wonShort(budgetNow())} 중 ` +
       (left >= 0 ? `남은 돈 <b>${won(left)}</b>` : `<b style="color:var(--up)">${won(-left)} 초과</b>`) +
       (daysLeft > 0 && left > 0 ? `<br>남은 ${daysLeft}일 동안 하루 <b>${won(left / daysLeft)}</b>씩 쓸 수 있어요` : '');
   }
@@ -1447,14 +1450,14 @@
 
   function renderRiverBig(D) {
     const el = $('riverBig');
-    const spent = Math.max(0, D.total), p = spent / BUDGET * 100, t = Math.min(p, 100) / 100;
+    const spent = Math.max(0, D.total), p = spent / budgetNow() * 100, t = Math.min(p, 100) / 100;
     const col = riverColor(t), lv = riverLevel(p);
-    const left = BUDGET - spent, daysLeft = D.isCur ? D.days - D.elapsed + 1 : 0;
+    const left = budgetNow() - spent, daysLeft = D.isCur ? D.days - D.elapsed + 1 : 0;
     const W = 600, H = 240, pad = 4, inner = H - pad * 2, waterY = pad + inner * (1 - t);
     const wave = (amp, len, off) => { let d = `M0 ${waterY}`; for (let x = 0, i = off; x <= W * 2; x += len, i++) d += ` Q${x + len / 2} ${waterY + (i % 2 ? amp : -amp)} ${x + len} ${waterY}`; return d + ` V${H} H0 Z`; };
     const mark = (pct, label, c) => { const y = pad + inner * (1 - pct / 100);
       return `<line x1="${pad}" x2="${W - pad}" y1="${y}" y2="${y}" stroke="${c}" stroke-dasharray="6 5" stroke-width="1.5" opacity=".9" vector-effect="non-scaling-stroke"/>`; };
-    const tag = (pct, label, c) => `<div class="rb-mark" style="top:${((pad + inner * (1 - pct / 100)) / H * 100).toFixed(1)}%;color:${c}">${label} ${pct}% · ${wonShort(BUDGET * pct / 100)}</div>`;
+    const tag = (pct, label, c) => `<div class="rb-mark" style="top:${((pad + inner * (1 - pct / 100)) / H * 100).toFixed(1)}%;color:${c}">${label} ${pct}% · ${wonShort(budgetNow() * pct / 100)}</div>`;
     const labelY = Math.min(H - 30, Math.max(pad + 40, t > 0.22 ? waterY + 54 : waterY - 38));
     const onWater = t > 0.22;
     el.innerHTML = `<div class="rb-tank"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="river-svg rb-svg" role="img" aria-label="이번 달 지출 수위 ${Math.floor(p)}%">
@@ -1469,7 +1472,7 @@
         <div class="lvl-badge" style="color:${col};background:color-mix(in srgb, ${col} 14%, transparent)"><span class="ic">${lv.ic}</span>${lv.short}</div>
         <div class="rb-word" style="color:${col}">${lv.word}</div>
         <div class="rb-row"><span>쓴 돈</span><b>${won(spent)}</b></div>
-        <div class="rb-row"><span>한 달 한도</span><b>${won(BUDGET)}</b></div>
+        <div class="rb-row"><span>한 달 한도</span><b>${won(budgetNow())}</b></div>
         <div class="rb-row"><span>${left >= 0 ? '남은 돈' : '초과'}</span><b style="color:${left >= 0 ? 'var(--text)' : 'var(--up)'}">${won(Math.abs(left))}</b></div>
         ${daysLeft > 0 && left > 0 ? `<div class="rb-row"><span>하루 쓸 수 있는 돈</span><b>${won(left / daysLeft)}</b></div>` : ''}
       </div>`;
