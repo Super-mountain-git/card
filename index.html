@@ -1404,8 +1404,12 @@
   /* ───────── 한 달 예산 온도계 ───────── */
   // 한 달 한도(원): 카드별로 따로, TOTAL은 둘을 더한 값
   const CARD_BUDGET = { amex: 450000, hyundai: 150000 };
+  // 아멕스(삼성카드) 월별 추가 예산(원): 'YYYY-MM' → 그 달에만 기본 한도에 더해짐. 적힌 달이 지나면 자동으로 기본 한도로 돌아감
+  const AMEX_EXTRA_BUDGET = { '2026-12': 150000 };
+  const amexExtra = ym => ym ? (AMEX_EXTRA_BUDGET[`${ym.y}-${String(ym.m + 1).padStart(2, '0')}`] || 0) : 0;
+  const cardBudget = (card, ym) => card === 'amex' ? CARD_BUDGET.amex + amexExtra(ym) : CARD_BUDGET[card];
   const budgetNow = () => !IS_OWNER || !CFG.perks ? CFG.budget
-    : S.filter === 'all' ? CARD_BUDGET.amex + CARD_BUDGET.hyundai : (CARD_BUDGET[S.filter] || CFG.budget);
+    : S.filter === 'all' ? cardBudget('amex', S.ym) + cardBudget('hyundai', S.ym) : (cardBudget(S.filter, S.ym) || CFG.budget);
   // 5도 단위: 0, 5, 10 … 100(이상)
   const T_FACE = ['🤩','😎','🥰','😆','😄','😁','😀','😃','😊','☺️','😇','😌','🙂','😶','😐','😕','😟','😥','😰','😱','🤯'];
   const T_COLOR = ['#9fd3ff','#8fcbff','#7fc2ff','#6fb8ff','#62aefc','#57a4fa','#4d9bf8','#4492f7','#3b8af6','#3584f6','#3182f6','#2f7cf0','#2f76e8',
