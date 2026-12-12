@@ -148,6 +148,19 @@
   .rank .name { font-size: 15px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rank .name .no { color: var(--accent); font-weight: 700; margin-right: 8px; }
   .rank .amt { font-size: 15px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .cat-li { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .cat-li:hover .name { color: var(--accent); }
+  .cat-li:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+  .cat-chev { display: inline-block; margin-left: 6px; color: var(--text-3); font-weight: 700; transition: transform .2s; }
+  .cat-li.open .cat-chev { transform: rotate(90deg); }
+  .cat-tx { grid-column: 1 / -1; margin-top: 8px; padding: 4px 10px; background: var(--surface-2); border-radius: 10px; cursor: default; }
+  .cat-tx .ct { display: grid; grid-template-columns: 38px 1fr auto; gap: 8px; padding: 7px 0; font-size: 13px; align-items: baseline; }
+  .cat-tx .ct + .ct { border-top: 1px solid var(--line); }
+  .cat-tx .d { color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .cat-tx .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  .cat-tx .n em { font-style: normal; font-size: 11px; color: var(--down); margin-left: 4px; }
+  .cat-tx .a { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .cat-tx .cancel .a { color: var(--down); }
   .rank .meta { font-size: 12px; color: var(--text-3); }
   .rank .pct { font-size: 12px; color: var(--text-3); text-align: right; }
   .bar { grid-column: 1 / -1; height: 6px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
@@ -288,12 +301,15 @@
   .thermo .cap { font-size: 12px; color: var(--text-3); margin-top: 4px; line-height: 1.45; }
   .thermo .cap b { color: var(--text-2); font-variant-numeric: tabular-nums; }
   .thermo svg { display: block; flex-shrink: 0; }
+  .th-wrap { position: relative; }
+  .th-deg { display: none; position: absolute; right: calc(100% - 4px); bottom: 0; font-size: 22px; font-weight: 800; letter-spacing: -.5px; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
   @media (max-width: 600px) {
     .hero { column-gap: 8px; }
     .thermo { flex-direction: column; gap: 4px; align-items: center; padding: 0; }
     .thermo .face { font-size: 34px; }
     .river-svg { width: 72px; height: 112px; }
     .thermo .info { display: none; }
+    .th-deg { display: block; }
     .thermo-m { display: block !important; grid-column: 1 / -1; }
     .hero-num { font-size: 32px; }
   }
@@ -732,9 +748,18 @@
       const pv = D.pCat.get(c.k) || 0;
       const dd = c.amt - pv;
       const dTxt = pv ? `<span class="delta ${dd > 0 ? 'up' : 'down'}">${dd > 0 ? '▲' : '▼'}${short(Math.abs(dd))}</span>` : '<span class="muted">신규</span>';
-      return `<li><div class="name"><span class="cat-emo">${catEmoji(c.k)}</span>${esc(c.k)}</div><div class="amt">${won(c.amt)}</div>
+      const open = CAT_OPEN === c.k;
+      let tx = '';
+      if (open) {
+        const rows = D.cur.filter(r => (r.cat || '기타') === c.k).sort((a, b) => b.t - a.t);
+        tx = `<div class="cat-tx">` + rows.map(r => `<div class="ct${r.amount < 0 ? ' cancel' : ''}">
+          <span class="d">${r.t.getMonth() + 1}/${r.t.getDate()}</span><span class="n">${esc(r.merchant)}${r.amount < 0 ? ' <em>취소</em>' : ''}</span>
+          <span class="a">${r.amount < 0 ? '+' : ''}${won(Math.abs(r.amount))}</span></div>`).join('') + `</div>`;
+      }
+      return `<li class="cat-li${open ? ' open' : ''}" data-cat="${esc(c.k)}" role="button" tabindex="0" aria-expanded="${open}">
+        <div class="name"><span class="cat-emo">${catEmoji(c.k)}</span>${esc(c.k)}<span class="cat-chev">›</span></div><div class="amt">${won(c.amt)}</div>
         <div class="meta">${c.cnt}건 · 지난달 대비 ${dTxt}</div><div class="pct">${(c.amt / catTotal * 100).toFixed(1)}%</div>
-        <div class="bar"><div style="width:${(c.amt / D.cats[0].amt * 100).toFixed(1)}%"></div></div></li>`;
+        <div class="bar"><div style="width:${(c.amt / D.cats[0].amt * 100).toFixed(1)}%"></div></div>${tx}</li>`;
     }).join('') : '<div class="empty">아직 결제 내역이 없어요</div>';
 
     // cumulative
@@ -1322,6 +1347,7 @@
 
   /* ───────── 칸 눌러서 펼치기: 달력 / 품목 TOP5 ───────── */
   let PANEL = null, CAL_SEL = null;
+  let CAT_OPEN = null;   // 품목별에서 펼친 카테고리
   function setPanel(p) {
     PANEL = PANEL === p ? null : p;
     renderPanels(compute());
@@ -1436,7 +1462,7 @@
       <rect x="${tubeX + 3}" y="${tubeBottom - fillH}" width="${tubeW - 6}" height="${fillH + 6}" rx="${(tubeW - 6) / 2}" fill="${color}" style="transition:all .5s"/>
       <circle cx="${tubeX + tubeW / 2}" cy="${bulbCy}" r="${bulbR - 4}" fill="${color}"/>
       ${ticks}</svg>`;
-    $('thermo').innerHTML = `<div class="face">${face}</div>${svg}
+    $('thermo').innerHTML = `<div class="face">${face}</div><div class="th-wrap">${svg}<div class="th-deg" style="color:${color}">${deg}°</div></div>
       <div class="info"><div class="deg" style="color:${color}">${deg}°</div>
       <div class="cap">${T_WORD[lv]}<br>예산 <b>${wonShort(budgetNow())}</b> 중<br>${left >= 0 ? `남은 돈 <b>${won(left)}</b>` : `<b style="color:var(--up)">${won(-left)} 초과</b>`}
       ${daysLeft > 0 && left > 0 ? `<br>하루 <b>${won(left / daysLeft)}</b>씩 쓸 수 있어요` : ''}</div></div>`;
@@ -1540,6 +1566,15 @@
   $('nextM').onclick = () => { CAL_SEL = null; const d = new Date(S.ym.y, S.ym.m + 1, 1); S.ym = { y: d.getFullYear(), m: d.getMonth() }; render(); };
   $('refresh').onclick = load;
   $('q').addEventListener('input', () => renderTx());
+  // 품목별: 누르면 그 품목의 결제 내역 펼치기 / 다시 누르면 접기
+  const toggleCat = e => {
+    const li = e.target.closest('.cat-li'); if (!li || e.target.closest('.cat-tx')) return;
+    if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+    if (e.type === 'keydown') e.preventDefault();
+    CAT_OPEN = CAT_OPEN === li.dataset.cat ? null : li.dataset.cat; render();
+  };
+  $('catList').addEventListener('click', toggleCat);
+  $('catList').addEventListener('keydown', toggleCat);
   let rT; window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(render, 150); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
   setInterval(() => { if (!document.hidden) load(); }, 60000);
