@@ -426,6 +426,8 @@
   #gate .remember { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 14px 0 16px; font-size: 14px; color: var(--text-2); cursor: pointer; }
   #gate .remember input { width: 18px; height: 18px; }
   #gate .go { width: 100%; min-height: 48px; border-radius: 14px; font-size: 16px; font-weight: 700; }
+  #gate .vh { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; opacity: 0; }
+  #gate .faceid-tip { margin: 12px 0 0; font-size: 12px; color: var(--text-3); line-height: 1.5; }
   .footnote { margin-top: 18px; font-size: 12px; color: var(--text-3); text-align: center; }
 </style>
 </head>
@@ -463,9 +465,14 @@
   <div id="gate" class="card" hidden>
     <div class="lock-ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
     <h2>잠겨 있어요</h2><p class="sub">비밀번호를 넣어야 기록이 보여요.</p>
-    <input class="search pw" id="keyInput" type="password" inputmode="numeric" placeholder="••••" autocomplete="off" aria-label="비밀번호">
-    <label class="remember"><input type="checkbox" id="keyRemember">이 기기에서 기억하기</label>
-    <button class="link-btn go" id="keySave">열기</button>
+    <!-- 아이폰 '암호' 자동완성(Face ID)이 저장·채워 넣을 수 있게 진짜 로그인 폼 모양으로 -->
+    <form id="keyForm" action="#" method="post" autocomplete="on">
+      <input class="vh" type="text" name="username" id="keyUser" autocomplete="username" value="San" readonly tabindex="-1" aria-hidden="true">
+      <input class="search pw" id="keyInput" name="password" type="password" inputmode="numeric" placeholder="••••" autocomplete="current-password" aria-label="비밀번호">
+      <label class="remember"><input type="checkbox" id="keyRemember" checked>이 기기에서 기억하기</label>
+      <button class="link-btn go" id="keySave" type="submit">열기</button>
+      <p class="faceid-tip">비밀번호 칸을 누르면 키보드 위에 저장된 암호가 떠요 · Face ID로 바로 열려요</p>
+    </form>
   </div>
 
   <div class="grid" id="app">
@@ -1649,19 +1656,22 @@
     $('keyInput').value = '';
     setTimeout(() => $('keyInput').focus(), 50);
   }
-  $('keySave').onclick = () => {
+  // 폼 제출(열기 버튼·키보드 '이동') → 아이폰이 '암호를 저장할까요?'를 물어봐요
+  $('keyForm').addEventListener('submit', e => {
+    e.preventDefault();
     const v = $('keyInput').value.trim(); if (!v) return;
     S.key = v;
     const store = $('keyRemember').checked ? 'localStorage' : 'sessionStorage';
     try { window[store].setItem(KEY_STORE, v); } catch (e) {}
     setLockUI(false);
     $('gate').hidden = true; $('app').style.display = ''; $('err').innerHTML = ''; load();
-  };
+  });
+  // 저장한 비밀번호를 아이폰이 함부로 지우지 않게 '영구 저장' 요청
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
   $('lockBtn').onclick = () => {
     if (document.body.classList.contains('locked')) { $('keyInput').focus(); return; }
     forgetKey(); showGate();
   };
-  $('keyInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('keySave').click(); });
 
   document.querySelector('.brand-big').textContent = CFG.name;
   document.querySelector('.brand-small').innerHTML = esc(CFG.card).replace(/\s*[×xX]\s+/, '<span class="x">×</span>');
